@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a2838">
+<title>デジタルサイン君｜GCS電子署名ツール</title>
+<style>
+:root{--navy:#1a2838;--navy2:#2a3d55;--gold:#e8b923;--bg:#eef1f5;--card:#fff;--ink:#1b2430;--sub:#5b6776;--line:#d6dce5;--ok:#1d7f46;--okbg:#e7f6ee;--ng:#c0392b;--ngbg:#fdecea;--blue:#1f5fbf;--warnbg:#fff6dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic UI",sans-serif;-webkit-text-size-adjust:100%}
+body{font-size:16px;line-height:1.6;padding-bottom:40px}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:var(--navy);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.top .back{background:none;border:0;color:#fff;font-size:15px;padding:6px 8px 6px 0;display:flex;align-items:center;gap:2px;flex:none}
+.top .ttl{font-weight:700;font-size:17px;line-height:1.3}
+.top .sub{font-size:12px;opacity:.8;line-height:1.3}
+.top .logo{width:34px;height:34px;flex:none}
+.top .grow{flex:1;min-width:0}
+main{max-width:680px;margin:0 auto;padding:12px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:0 0 12px;box-shadow:0 1px 3px rgba(20,30,50,.08)}
+.card h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.card h3 .no{background:var(--navy);color:#fff;border-radius:50%;width:24px;height:24px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.muted{color:var(--sub);font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:12px;padding:14px 12px;font-size:16px;font-weight:700;background:#e3e8ef;color:var(--ink);margin:8px 0;text-decoration:none;text-align:center;line-height:1.35}
+.btn.primary{background:var(--navy);color:#fff}
+.btn.gold{background:var(--gold);color:#1b1b1b}
+.btn.line{background:#06c755;color:#fff}
+.btn.danger{background:#fff;color:var(--ng);border:1.5px solid #e6b3ad}
+.btn.small{padding:9px 10px;font-size:14px;width:auto;display:inline-flex;margin:4px 4px 4px 0}
+.btn:active{filter:brightness(.92)}
+.btn[disabled]{opacity:.45}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld{margin:0 0 14px}
+.fld>label,.fld>.lbl{display:block;font-weight:700;font-size:14px;margin:0 0 5px}
+.fld .req{color:var(--ng);font-size:12px;margin-left:4px}
+.fld input[type=text],.fld input[type=tel],.fld input[type=date],.fld input[type=month],.fld input[type=time],.fld select,.fld textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;font-size:16px;min-height:46px}
+.fld textarea{min-height:90px;resize:vertical}
+.fld .unit{display:flex;align-items:center;gap:8px}
+.fld .unit input{flex:1}
+.fld .unit span{flex:none;font-weight:700;color:var(--sub)}
+.fld .hint{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.5}
+.fld.err input,.fld.err select,.fld.err textarea,.fld.err .seg{border-color:var(--ng)!important;background:#fff8f7}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-width:30%;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 8px;font-size:14.5px;line-height:1.3}
+.seg button.on{border-color:var(--navy);background:var(--navy);color:#fff;font-weight:700}
+.checks label{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;margin:0 0 6px;background:#fff;font-size:15px}
+.checks input{width:20px;height:20px;flex:none}
+.dob{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px}
+.sum{background:#f4f7fb;border:1.5px solid #cdd8e6;border-radius:12px;padding:12px;font-size:14.5px}
+.sum b{font-size:16px}
+.sum .big{font-size:20px;font-weight:800;color:var(--navy)}
+.warn{background:var(--warnbg);border:1.5px solid #f0d27a;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:8px 0}
+.bad{background:var(--ngbg);border:1.5px solid #efb4ad;color:#8d2418;border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.good{background:var(--okbg);border:1.5px solid #a9dbbf;color:#155c33;border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.tpl{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}
+.tpl .ic{width:46px;height:46px;border-radius:12px;background:var(--navy);display:flex;align-items:center;justify-content:center;flex:none}
+.tpl .nm{font-weight:800;font-size:16px}
+.tpl .ds{font-size:12.5px;color:var(--sub);line-height:1.45}
+.list .it{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #edf0f4;padding:12px 4px}
+.list .it:last-child{border-bottom:0}
+.list .it .nm{font-weight:700;font-size:15px;line-height:1.35}
+.list .it .ds{font-size:12.5px;color:var(--sub)}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.b-draft{background:#e9edf2;color:#4a5563}.b-sent{background:#fff1c9;color:#7a5800}.b-signed{background:var(--okbg);color:var(--ok)}.b-ng{background:var(--ngbg);color:var(--ng)}
+.linkbox{word-break:break-all;font-size:12px;background:#f4f6f9;border-radius:10px;padding:10px;max-height:110px;overflow:auto;color:#3b4654;font-family:ui-monospace,monospace}
+.padwrap{position:relative;border:2px dashed #b9c4d3;border-radius:12px;background:#fffef8;touch-action:none;user-select:none;-webkit-user-select:none}
+.padwrap canvas{display:block;width:100%;touch-action:none}
+.padwrap .pline{position:absolute;left:8%;right:8%;bottom:26%;border-bottom:1.5px solid #c9cfd8;pointer-events:none}
+.padwrap .px{position:absolute;left:5%;bottom:27%;color:#aab3c0;font-size:20px;pointer-events:none}
+.padwrap .ph{position:absolute;left:0;right:0;top:12%;text-align:center;color:#a4adba;font-size:14px;pointer-events:none}
+.padtools{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.agree{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:12px;padding:12px;margin:0 0 10px;border:1.5px solid var(--line);font-size:15px}
+.agree input{width:22px;height:22px;flex:none;margin-top:1px}
+.steps{display:flex;gap:6px;margin:0 0 12px;font-size:12.5px}
+.steps span{flex:1;text-align:center;background:#dfe5ee;border-radius:20px;padding:5px 4px;color:#3c4858}
+.paper{background:#fff;border:1px solid #dfe3ea;border-radius:8px;padding:16px 14px;font-size:14px;line-height:1.75;color:#151a22}
+.paper .ptitle{text-align:center;font-size:19px;font-weight:800;letter-spacing:.12em;margin:4px 0 14px}
+.paper .pintro{margin:0 0 10px;text-indent:1em}
+.paper .part{margin:0 0 10px}
+.paper .phd{font-weight:700}
+.paper p.pp{margin:0;text-indent:0}
+.paper p.pp.first{text-indent:1em}
+.paper p.item{padding-left:2.2em;text-indent:-1.6em}
+.paper table{border-collapse:collapse;width:100%;margin:6px 0 4px;font-size:12.5px}
+.paper th,.paper td{border:1px solid #b9c1cc;padding:4px 6px;text-align:left;vertical-align:top}
+.paper th{background:#eef2f7;font-weight:700}
+.paper td.n{text-align:right;white-space:nowrap}
+.paper .kv th{width:34%}
+.paper .tblwrap{overflow-x:auto}
+.paper .parties{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+@media(min-width:560px){.paper .parties{grid-template-columns:1fr 1fr}}
+.paper .party{border:1.5px solid #c9d0da;border-radius:8px;padding:10px}
+.paper .party .role{font-weight:800;margin-bottom:4px}
+.paper .party dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:1px 8px;font-size:13px}
+.paper .party dt{color:#606b78}
+.paper .party dd{margin:0;word-break:break-all}
+.paper .party .sig{height:84px;border-bottom:1px solid #c9d0da;margin:6px 0 4px;display:flex;align-items:flex-end;justify-content:center}
+.paper .party .sig img{max-height:84px;max-width:100%}
+.paper .party .sig .none{color:#9aa3ae;font-size:12px;align-self:center}
+.paper .party .sat{font-size:11.5px;color:#606b78}
+.paper .pend{color:#9aa3ae}
+.paper .foot{margin-top:12px;font-size:11px;color:#6d7784;border-top:1px dashed #ccd3dc;padding-top:6px;word-break:break-all}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(20,28,40,.94);color:#fff;padding:10px 16px;border-radius:24px;font-size:14px;z-index:99;max-width:90%;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(10,16,26,.5);z-index:90;display:none;align-items:flex-end;justify-content:center}
+#modal.on{display:flex}
+#modal .box{background:#fff;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:680px;max-height:90vh;overflow:auto}
+#modal .box h4{margin:0 0 8px;font-size:17px}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.7);z-index:95;display:none;align-items:center;justify-content:center;font-weight:700;color:var(--navy)}
+#busy.on{display:flex}
+.center{text-align:center}
+.mt0{margin-top:0}
+.cred{text-align:center;font-size:11.5px;color:#8a94a2;margin:18px 0 0}
+.big-ok{font-size:44px;line-height:1;text-align:center;color:var(--ok);margin:4px 0}
+hr.sep{border:0;border-top:1px solid #e3e7ed;margin:12px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="busy">作っています…</div>
+<script>
+'use strict';
+/* ============================================================
+   GCS電子署名ツール「デジタルサイン君」
+   作成側：雛形を選んで条件を入れる → 自分のサイン → URLで送る／その場でサイン
+   相手側：#s=… のリンクを開く → 名前・住所・生年月日＋手書きサイン → #r=… の返信リンク
+   契約の中身はリンクの # より後ろにだけ入る（サーバーには送られない）
+   ============================================================ */
+var DEFAULTS = {name:'', biz:'車両管理サービスGCS', addr:'', tel:''}; /*APP_DEFAULTS*/
+var VERSION = '1.0';
+var DEFAULT_BASE = 'https://noixi749.github.io/Mollet-Xi/sign/';
+var APP = !!(window.GCS && typeof window.GCS.shareText !== 'undefined');
+
+/* ---------- 小物 ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+function yen(n) { n = Math.round(+n || 0); return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function num(v) { var s = String(v == null ? '' : v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^\d.]/g, ''); return s === '' ? 0 : +s; }
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function today() { return ymd(new Date()); }
+function parseYmd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function era(y, m, d) { var n = y * 10000 + m * 100 + d; if (n >= 20190501) return ['令和', y - 2018]; if (n >= 19890108) return ['平成', y - 1988]; if (n >= 19261225) return ['昭和', y - 1925]; return ['大正', y - 1911]; }
+function eraY(e) { return e[0] + (e[1] === 1 ? '元' : e[1]) + '年'; }
+function wa(s, seireki) { var d = parseYmd(s); if (!d) return '　　年　　月　　日'; var y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate(); return eraY(era(y, m, dd)) + m + '月' + dd + '日' + (seireki ? '（' + y + '年）' : ''); }
+function waYm(y, m) { return eraY(era(y, m, 28)) + m + '月'; }
+function dtStr(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return wa(ymd(d)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+function addMonths(y, m, k) { var t = y * 12 + (m - 1) + k; return [Math.floor(t / 12), t % 12 + 1]; }
+function lastDay(y, m) { return new Date(y, m, 0).getDate(); }
+function daysBetween(a, b) { var x = parseYmd(a), y = parseYmd(b); if (!x || !y) return 0; return Math.round((y - x) / 86400000); }
+function nextMonth() { var d = new Date(); var r = addMonths(d.getFullYear(), d.getMonth() + 1, 1); return r[0] + '-' + pad2(r[1]); }
+function plusDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+function ageAt(bd, at) { var b = parseYmd(bd), a = at ? new Date(at) : new Date(); if (!b) return null; var g = a.getFullYear() - b.getFullYear(); if (a.getMonth() < b.getMonth() || (a.getMonth() === b.getMonth() && a.getDate() < b.getDate())) g--; return g; }
+function zen(n) { return String(n).replace(/\d/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0xFEE0); }); }
+function rid() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; var r = new Uint8Array(8); (window.crypto || window.msCrypto).getRandomValues(r); for (var i = 0; i < 8; i++) s += a[r[i] % a.length]; return s; }
+function fmtId(id) { return id.slice(0, 4) + '-' + id.slice(4); }
+
+/* ---------- 保存 ---------- */
+var MEM = {};
+function load(k, d) { try { var v = localStorage.getItem('gcssign.' + k); return v ? JSON.parse(v) : d; } catch (e) { return MEM[k] !== undefined ? MEM[k] : d; } }
+function save(k, v) { MEM[k] = v; try { localStorage.setItem('gcssign.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+var cfg = Object.assign({}, DEFAULTS, {sig: '', base: ''}, load('cfg', {}));
+var docs = load('docs', []);
+function saveCfg() { save('cfg', cfg); }
+function saveDocs() { if (!save('docs', docs)) toast('保存できませんでした（容量不足の可能性）'); }
+function findDoc(id) { for (var i = 0; i < docs.length; i++) if (docs[i].id === id) return docs[i]; return null; }
+function baseUrl() { if (!APP && /^https?:/.test(location.protocol) && location.hostname) return location.origin + location.pathname; return cfg.base || DEFAULT_BASE; }
+
+/* ---------- 圧縮とリンク ---------- */
+function b64u(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function streamIt(u8, ctor, fmt) { var cs = new ctor(fmt); var w = cs.writable.getWriter(); w.write(u8); w.close(); return new Response(cs.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+/* DecompressionStream が無い古いブラウザ用の展開（RFC1951） */
+function inflateRaw(src) {
+  var out = new Uint8Array(src.length * 4 + 1024), op = 0, ip = 0, bb = 0, bc = 0;
+  function bits(n) { while (bc < n) { if (ip >= src.length) throw Error('eof'); bb |= src[ip++] << bc; bc += 8; } var v = bb & ((1 << n) - 1); bb >>>= n; bc -= n; return v; }
+  function put(b) { if (op >= out.length) { var o = new Uint8Array(out.length * 2); o.set(out); out = o; } out[op++] = b; }
+  function build(lens) { var count = new Uint16Array(16), offs = new Uint16Array(16), sym = new Uint16Array(lens.length), i; for (i = 0; i < lens.length; i++) count[lens[i]]++; count[0] = 0; for (i = 1; i < 16; i++) offs[i] = offs[i - 1] + count[i - 1]; for (i = 0; i < lens.length; i++) if (lens[i]) sym[offs[lens[i]]++] = i; return {count: count, sym: sym}; }
+  function decode(t) { var code = 0, first = 0, index = 0; for (var len = 1; len < 16; len++) { code |= bits(1); var c = t.count[len]; if (code - c < first) return t.sym[index + (code - first)]; index += c; first += c; first <<= 1; code <<= 1; } throw Error('bad code'); }
+  var LB = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var DB = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], DE = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  var ORD = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15], last = 0, i;
+  while (!last) {
+    last = bits(1); var type = bits(2);
+    if (type === 0) { bb = 0; bc = 0; var len = src[ip] | (src[ip + 1] << 8); ip += 4; for (i = 0; i < len; i++) put(src[ip++]); continue; }
+    var lt, dt;
+    if (type === 1) { var l = []; for (i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8); lt = build(l); var d = []; for (i = 0; i < 30; i++) d.push(5); dt = build(d); }
+    else if (type === 2) {
+      var hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, cl = []; for (i = 0; i < 19; i++) cl.push(0); for (i = 0; i < hc; i++) cl[ORD[i]] = bits(3);
+      var ct = build(cl), lens = [];
+      while (lens.length < hl + hd) { var s = decode(ct); if (s < 16) lens.push(s); else if (s === 16) { var p = lens[lens.length - 1], r = 3 + bits(2); while (r--) lens.push(p); } else if (s === 17) { r = 3 + bits(3); while (r--) lens.push(0); } else { r = 11 + bits(7); while (r--) lens.push(0); } }
+      lt = build(lens.slice(0, hl)); dt = build(lens.slice(hl));
+    } else throw Error('bad block');
+    for (;;) {
+      var sy = decode(lt); if (sy < 256) { put(sy); continue; } if (sy === 256) break;
+      sy -= 257; var ln = LB[sy] + bits(LE[sy]); var ds = decode(dt); var dist = DB[ds] + bits(DE[ds]);
+      for (i = 0; i < ln; i++) put(out[op - dist]);
+    }
+  }
+  return out.subarray(0, op);
+}
+function zip(u8) { if (window.CompressionStream) return streamIt(u8, CompressionStream, 'deflate').catch(function () { return null; }); return Promise.resolve(null); }
+function unzip(u8) {
+  if (window.DecompressionStream) return streamIt(u8, DecompressionStream, 'deflate').catch(function () { return inflateRaw(u8.subarray(2)); });
+  return Promise.resolve(inflateRaw(u8.subarray(2)));
+}
+function pack(o) { var u = new TextEncoder().encode(JSON.stringify(o)); return zip(u).then(function (z) { return z ? '1' + b64u(z) : '0' + b64u(u); }); }
+function unpack(s) { s = decodeURIComponent(String(s).trim()); var t = s[0], u = unb64u(s.slice(1)); var p = t === '1' ? unzip(u) : t === '0' ? Promise.resolve(u) : Promise.reject(Error('format')); return p.then(function (x) { return JSON.parse(new TextDecoder().decode(x)); }); }
+function findPayload(text) { var m = /#([sr])=([A-Za-z0-9_\-%]+)/.exec(String(text || '')); return m ? {k: m[1], v: m[2]} : null; }
+
+/* ---------- SHA-256（内容の指紋） ---------- */
+function sha256hex(str) {
+  var msg = new TextEncoder().encode(str), K = [], H = [], p = 2, n = 0;
+  function frac(x) { return ((x - Math.floor(x)) * 4294967296) >>> 0; }
+  while (n < 64) { var ok = true; for (var q = 2; q * q <= p; q++) if (p % q === 0) { ok = false; break; } if (ok) { if (n < 8) H[n] = frac(Math.pow(p, 1 / 2)); K[n] = frac(Math.pow(p, 1 / 3)); n++; } p++; }
+  var l = msg.length, bl = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(bl); m.set(msg); m[l] = 0x80; var bits = l * 8; for (var i = 0; i < 4; i++) m[bl - 1 - i] = (bits >>> (8 * i)) & 255; m[bl - 5] = Math.floor(l / 536870912) & 255;
+  var W = new Array(64);
+  for (var o = 0; o < bl; o += 64) {
+    for (i = 0; i < 16; i++) W[i] = (m[o + 4 * i] << 24 | m[o + 4 * i + 1] << 16 | m[o + 4 * i + 2] << 8 | m[o + 4 * i + 3]) >>> 0;
+    for (i = 16; i < 64; i++) { var a = W[i - 15], b = W[i - 2]; var s0 = (a >>> 7 | a << 25) ^ (a >>> 18 | a << 14) ^ (a >>> 3), s1 = (b >>> 17 | b << 15) ^ (b >>> 19 | b << 13) ^ (b >>> 10); W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0; }
+    var A = H[0], B = H[1], C = H[2], D = H[3], E = H[4], F = H[5], G = H[6], Hh = H[7];
+    for (i = 0; i < 64; i++) { var S1 = (E >>> 6 | E << 26) ^ (E >>> 11 | E << 21) ^ (E >>> 25 | E << 7), ch = (E & F) ^ (~E & G), t1 = (Hh + S1 + ch + K[i] + W[i]) >>> 0, S0 = (A >>> 2 | A << 30) ^ (A >>> 13 | A << 19) ^ (A >>> 22 | A << 10), mj = (A & B) ^ (A & C) ^ (B & C), t2 = (S0 + mj) >>> 0; Hh = G; G = F; F = E; E = (D + t1) >>> 0; D = C; C = B; B = A; A = (t1 + t2) >>> 0; }
+    H[0] = (H[0] + A) >>> 0; H[1] = (H[1] + B) >>> 0; H[2] = (H[2] + C) >>> 0; H[3] = (H[3] + D) >>> 0; H[4] = (H[4] + E) >>> 0; H[5] = (H[5] + F) >>> 0; H[6] = (H[6] + G) >>> 0; H[7] = (H[7] + Hh) >>> 0;
+  }
+  return H.map(function (x) { return ('0000000' + x.toString(16)).slice(-8); }).join('');
+}
+function canon(v) { if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'; if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}'; return JSON.stringify(v === undefined ? null : v); }
+function docHash(doc) { return sha256hex(canon({v: doc.v, tv: doc.tv, t: doc.t, id: doc.id, at: doc.at, A: doc.A, f: doc.f, sgA: doc.sgA || '', sgAt: doc.sgAt || ''})); }
+
+/* ---------- 手書きサイン ---------- */
+var SIG_W = 1000, SIG_H = 330;
+var SA = '0123456789abcdefghijklmnopqrstuv', SC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZwxyz@*';
+function encSig(strokes) {
+  var out = '', px = 0, py = 0;
+  function v(n) { n = n < 0 ? (-n * 2 - 1) : n * 2; while (n >= 32) { out += SC[n & 31]; n = Math.floor(n / 32); } out += SA[n]; }
+  v(strokes.length);
+  strokes.forEach(function (s) { v(s.length / 2); for (var i = 0; i < s.length; i += 2) { v(s[i] - px); v(s[i + 1] - py); px = s[i]; py = s[i + 1]; } });
+  return out;
+}
+function decSig(str) {
+  if (!str) return []; var i = 0, px = 0, py = 0;
+  function v() { var n = 0, mul = 1; for (;;) { var c = str[i++]; if (c === undefined) throw Error('sig'); var k = SC.indexOf(c); if (k >= 0) { n += k * mul; mul *= 32; continue; } k = SA.indexOf(c); if (k < 0) throw Error('sig'); n += k * mul; break; } return n & 1 ? -(n + 1) / 2 : n / 2; }
+  var ns = v(), res = [];
+  for (var s = 0; s < ns; s++) { var np = v(), st = []; for (var j = 0; j < np; j++) { px += v(); py += v(); st.push(px, py); } res.push(st); }
+  return res;
+}
+function rdp(pts, eps) {
+  if (pts.length <= 4) return pts;
+  var keep = new Uint8Array(pts.length / 2); keep[0] = keep[keep.length - 1] = 1;
+  (function rec(a, b) { var ax = pts[a * 2], ay = pts[a * 2 + 1], bx = pts[b * 2], by = pts[b * 2 + 1], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, mx = -1, mi = -1;
+    for (var i = a + 1; i < b; i++) { var d = Math.abs(dy * pts[i * 2] - dx * pts[i * 2 + 1] + bx * ay - by * ax) / L; if (d > mx) { mx = d; mi = i; } }
+    if (mx > eps) { keep[mi] = 1; rec(a, mi); rec(mi, b); } })(0, keep.length - 1);
+  var out = []; for (var i = 0; i < keep.length; i++) if (keep[i]) out.push(pts[i * 2], pts[i * 2 + 1]); return out;
+}
+function drawStrokes(ctx, strokes, x, y, w, h, color, widthUnits) {
+  var sx = w / SIG_W, sy = h / SIG_H, s = Math.min(sx, sy), ox = x + (w - SIG_W * s) / 2, oy = y + (h - SIG_H * s) / 2;
+  ctx.save(); ctx.strokeStyle = color || '#14213d'; ctx.fillStyle = color || '#14213d'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, (widthUnits || 7) * s);
+  strokes.forEach(function (st) {
+    if (st.length < 2) return; var X = function (i) { return ox + st[i] * s; }, Y = function (i) { return oy + st[i + 1] * s; };
+    if (st.length === 2) { ctx.beginPath(); ctx.arc(X(0), Y(0), ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); return; }
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0));
+    for (var i = 2; i < st.length - 2; i += 2) { var mx = (X(i) + X(i + 2)) / 2, my = (Y(i) + Y(i + 2)) / 2; ctx.quadraticCurveTo(X(i), Y(i), mx, my); }
+    ctx.lineTo(X(st.length - 2), Y(st.length - 2)); ctx.stroke();
+  });
+  ctx.restore();
+}
+function sigBounds(strokes) { var a = [1e9, 1e9, -1e9, -1e9]; strokes.forEach(function (s) { for (var i = 0; i < s.length; i += 2) { a[0] = Math.min(a[0], s[i]); a[1] = Math.min(a[1], s[i + 1]); a[2] = Math.max(a[2], s[i]); a[3] = Math.max(a[3], s[i + 1]); } }); return a; }
+function sigImg(enc, w, h) {
+  var st = decSig(enc); if (!st.length) return ''; var c = document.createElement('canvas'), r = 2; c.width = w * r; c.height = h * r; var x = c.getContext('2d');
+  var b = sigBounds(st), pad = 18, bw = Math.max(60, b[2] - b[0] + pad * 2), bh = Math.max(40, b[3] - b[1] + pad * 2);
+  var shifted = st.map(function (s) { var o = []; for (var i = 0; i < s.length; i += 2) o.push((s[i] - b[0] + pad) * SIG_W / bw, (s[i + 1] - b[1] + pad) * SIG_H / bh); return o; });
+  var k = Math.min(c.width / bw, c.height / bh); var dw = bw * k, dh = bh * k;
+  drawStrokes(x, shifted, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh, '#14213d', 7 * Math.max(bw / SIG_W, bh / SIG_H) * 1.1);
+  return c.toDataURL('image/png');
+}
+function SigPad(wrap, onChange) {
+  var cv = $('canvas', wrap), ctx = cv.getContext('2d'), strokes = [], cur = null, self = this;
+  function size() { var w = wrap.clientWidth || 300, h = Math.round(w * SIG_H / SIG_W); var dpr = window.devicePixelRatio || 1; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); redraw(); }
+  function redraw() { ctx.clearRect(0, 0, cv.width, cv.height); drawStrokes(ctx, strokes.concat(cur ? [cur] : []), 0, 0, cv.width, cv.height); $('.ph', wrap).style.display = strokes.length || cur ? 'none' : ''; }
+  function pt(e) { var r = cv.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(SIG_W, (e.clientX - r.left) / r.width * SIG_W))), Math.round(Math.max(0, Math.min(SIG_H, (e.clientY - r.top) / r.height * SIG_H)))]; }
+  function add(e) { var p = pt(e); if (cur.length >= 2 && cur[cur.length - 2] === p[0] && cur[cur.length - 1] === p[1]) return; cur.push(p[0], p[1]); }
+  cv.addEventListener('pointerdown', function (e) { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} cur = []; add(e); redraw(); });
+  cv.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); var list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; if (!list.length) list = [e]; list.forEach(add); redraw(); });
+  function end(e) { if (!cur) return; strokes.push(rdp(cur, 1.2)); cur = null; redraw(); if (onChange) onChange(); }
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('touchstart', function (e) { e.preventDefault(); }, {passive: false});
+  cv.addEventListener('touchmove', function (e) { e.preventDefault(); }, {passive: false});
+  window.addEventListener('resize', size);
+  this.clear = function () { strokes = []; cur = null; redraw(); if (onChange) onChange(); };
+  this.undo = function () { strokes.pop(); redraw(); if (onChange) onChange(); };
+  this.points = function () { var n = 0; strokes.forEach(function (s) { n += s.length / 2; }); return n; };
+  this.isEmpty = function () { var b = sigBounds(strokes); return !strokes.length || self.points() < 4 || (b[2] - b[0] < 25 && b[3] - b[1] < 25); };
+  this.get = function () { return encSig(strokes); };
+  this.set = function (enc) { strokes = decSig(enc); redraw(); };
+  setTimeout(size, 0);
+}
+function padHtml(id, hint) { return '<div class="padwrap" id="' + id + '"><canvas></canvas><div class="pline"></div><div class="px">×</div><div class="ph">' + esc(hint || 'ここに指でサイン（フルネーム）') + '</div></div><div class="padtools"><span class="muted">横向きにすると書きやすい</span><span><button class="btn small" data-pad="undo">1画もどす</button><button class="btn small" data-pad="clear">書き直す</button></span></div>'; }
+function bindPad(id, onChange) { var w = $('#' + id); var p = new SigPad(w, onChange); var tools = w.nextElementSibling; $$('[data-pad]', tools).forEach(function (b) { b.onclick = function () { p[b.getAttribute('data-pad')](); }; }); return p; }
+
+/* ---------- 返済・分割の計算 ---------- */
+function payDate(startYm, k, day) { var y = +startYm.slice(0, 4), m = +startYm.slice(5, 7); var r = addMonths(y, m, k); var ld = lastDay(r[0], r[1]); var d = day >= 31 ? ld : Math.min(day, ld); return r[0] + '-' + pad2(r[1]) + '-' + pad2(d); }
+function rateCap(amount) { return amount < 100000 ? 20 : amount < 1000000 ? 18 : 15; }
+function schedule(amount, ratePct, mode, count, per, startYm, day) {
+  var rows = [], bal = amount, r = ratePct / 100 / 12, n, i, err = '';
+  if (!(amount > 0)) return {rows: [], err: '金額を入れてください'};
+  if (!/^\d{4}-\d{2}$/.test(startYm || '')) return {rows: [], err: '1回目の月を入れてください'};
+  if (r <= 0) {
+    if (mode === 'per') { if (!(per > 0)) return {rows: [], err: '毎月の金額を入れてください'}; n = Math.ceil(amount / per); if (n > 600) return {rows: [], err: '回数が多すぎます'}; for (i = 0; i < n; i++) { var p = Math.min(per, bal); bal -= p; rows.push([i + 1, payDate(startYm, i, day), p, p, 0, bal]); } }
+    else { n = Math.max(1, Math.floor(count) || 0); if (n < 2) return {rows: [], err: '分割の回数は2回以上にしてください'}; if (n > 600) return {rows: [], err: '回数が多すぎます'}; var base = Math.ceil(amount / n / 100) * 100; if (base * (n - 1) >= amount) base = Math.floor(amount / n); for (i = 0; i < n; i++) { var q = i === n - 1 ? bal : base; bal -= q; rows.push([i + 1, payDate(startYm, i, day), q, q, 0, bal]); } }
+  } else {
+    var pay;
+    if (mode === 'per') { pay = per; if (!(pay > Math.floor(amount * r))) return {rows: [], err: '毎月の返済額が利息より少ないので、いつまでも返し終わりません'}; }
+    else { n = Math.max(1, Math.floor(count) || 0); if (n < 2) return {rows: [], err: '分割の回数は2回以上にしてください'}; if (n > 600) return {rows: [], err: '回数が多すぎます'}; pay = Math.ceil(amount * r / (1 - Math.pow(1 + r, -n))); }
+    for (i = 0; bal > 0 && i < 600; i++) { var it = Math.floor(bal * r), pr = Math.min(pay - it, bal); bal -= pr; rows.push([i + 1, payDate(startYm, i, day), pr + it, pr, it, bal]); }
+    if (bal > 0) err = '回数が多すぎます';
+  }
+  return {rows: rows, err: err};
+}
+function schedTable(s, withInt, cap) {
+  var head = withInt ? ['回', '支払日', '支払額', 'うち元金', 'うち利息', '残り'] : ['回', '支払日', '支払額', '残り'];
+  var rows = s.rows.map(function (r) { return withInt ? [r[0], wa(r[1]), yen(r[2]) + '円', yen(r[3]), yen(r[4]), yen(r[5])] : [r[0], wa(r[1]), yen(r[2]) + '円', yen(r[5])]; });
+  var tot = s.rows.reduce(function (a, r) { return [a[0] + r[2], a[1] + r[3], a[2] + r[4]]; }, [0, 0, 0]);
+  rows.push(withInt ? ['計', '', yen(tot[0]) + '円', yen(tot[1]), yen(tot[2]), ''] : ['計', '', yen(tot[0]) + '円', '']);
+  return {cap: cap, head: head, rows: rows, num: withInt ? [0, 2, 3, 4, 5] : [0, 2, 3], w: withInt ? [8, 30, 18, 15, 13, 16] : [10, 40, 25, 25]};
+}
+function instSentence(s, unitWord) {
+  var r = s.rows, n = r.length; if (!n) return '';
+  var a = r[0][2], b = r[n - 1][2], same = r.every(function (x, i) { return i === n - 1 || x[2] === a; });
+  return n + '回に分けて' + (same ? (a === b ? '毎回' + yen(a) + '円' : '毎回' + yen(a) + '円（最終回は' + yen(b) + '円）') : '別表の金額') + 'ずつ' + unitWord;
+}
+function dayWord(d) { return +d >= 31 ? '末日' : d + '日'; }
+
+/* ============================================================
+   雛形
+   ============================================================ */
+var DAYS = []; for (var _d = 1; _d <= 28; _d++) DAYS.push([String(_d), _d + '日']); DAYS.push(['31', '末日']);
+var NOSTART_HINT = '';
+var TPL = {};
+
+/* ---- お金の貸し借り ---- */
+TPL.loan = {
+  name: 'お金の貸し借り', desc: '金銭消費貸借契約書。金額・渡し方・返し方（一括／分割）・利息を選ぶと、返済予定表まで自動で作ります。',
+  roles: function () { return {A: '貸主', B: '借主'}; },
+  defaults: function () { return {amount: '', give: 'done', giveDate: today(), giveHow: 'cash', purpose: '', repay: 'inst', due: plusDays(30), instMode: 'count', count: 10, per: 10000, start: nextMonth(), payDay: '25', rate: 0, payHow: 'bank', bankInfo: '', late: 'none', lateRate: 0, accel: '2', special: ''}; },
+  fields: [
+    {k: 'amount', l: '貸す金額（元金）', t: 'yen', req: 1},
+    {k: 'give', l: 'お金を渡すのは', t: 'radio', o: [['done', '今日（契約と同時）'], ['later', '後日']]},
+    {k: 'giveDate', l: '渡す日', t: 'date', req: 1},
+    {k: 'giveHow', l: '渡し方', t: 'radio', o: [['cash', '現金で手渡し'], ['bank', '相手の口座に振込']]},
+    {k: 'purpose', l: '使いみち（任意）', t: 'text', ph: '例：車の修理代'},
+    {k: 'repay', l: '返してもらい方', t: 'radio', o: [['lump', '一括で返す'], ['inst', '分割で返す']]},
+    {k: 'due', l: '返す期限', t: 'date', req: 1, when: function (f) { return f.repay === 'lump'; }},
+    {k: 'instMode', l: '分割の決め方', t: 'radio', o: [['count', '回数で決める'], ['per', '毎月の金額で決める']], when: function (f) { return f.repay === 'inst'; }},
+    {k: 'count', l: '返済の回数', t: 'num', u: '回', req: 1, when: function (f) { return f.repay === 'inst' && f.instMode === 'count'; }},
+    {k: 'per', l: '毎月の返済額', t: 'yen', req: 1, when: function (f) { return f.repay === 'inst' && f.instMode === 'per'; }},
+    {k: 'start', l: '1回目の月', t: 'month', req: 1, when: function (f) { return f.repay === 'inst'; }},
+    {k: 'payDay', l: '毎月の返済日', t: 'sel', o: DAYS, when: function (f) { return f.repay === 'inst'; }},
+    {k: 'rate', l: '利息（年利）', t: 'pct', hint: function (f) { return '0なら無利息。上限は年' + rateCap(num(f.amount)) + '%（利息制限法。10万円未満20%・100万円未満18%・それ以上15%）'; }},
+    {k: 'payHow', l: '返済の方法', t: 'radio', o: [['bank', '振込'], ['cash', '現金で持ってくる'], ['either', 'どちらでも']]},
+    {k: 'bankInfo', l: '振込先（自分の口座）', t: 'text', ph: '例：○○銀行 ○○支店 普通 1234567 名義', when: function (f) { return f.payHow !== 'cash'; }},
+    {k: 'late', l: '遅れたときの遅延損害金', t: 'radio', o: [['none', '決めない'], ['rate', '決める']]},
+    {k: 'lateRate', l: '遅延損害金（年率）', t: 'pct', when: function (f) { return f.late === 'rate'; }, hint: function (f) { return '上限は年' + (Math.round(rateCap(num(f.amount)) * 146) / 100) + '%（利息制限法の上限の1.46倍）'; }},
+    {k: 'accel', l: '残りを一括で請求できるのは', t: 'radio', o: [['1', '1回でも遅れたら'], ['2', '2回以上遅れたら']], when: function (f) { return f.repay === 'inst'; }},
+    {k: 'special', l: '特約（任意）', t: 'area', ph: '例：ボーナス月は2万円多く返す'}
+  ],
+  calc: function (f) {
+    var a = num(f.amount), rate = num(f.rate), cap = rateCap(a), errs = [], o = '', s = null;
+    if (!(a > 0)) errs.push('貸す金額を入れてください');
+    if (rate > cap) errs.push('利息が上限（年' + cap + '%）を超えています。超えた分は法律で無効になります');
+    if (f.late === 'rate') { var lc = Math.round(cap * 146) / 100; if (num(f.lateRate) > lc) errs.push('遅延損害金が上限（年' + lc + '%）を超えています'); if (!(num(f.lateRate) > 0)) errs.push('遅延損害金の率を入れてください'); }
+    if (f.repay === 'lump') {
+      var days = daysBetween(f.giveDate, f.due); if (days <= 0) errs.push('返す期限は、渡す日より後の日にしてください');
+      var it = rate > 0 ? Math.floor(a * rate / 100 * Math.max(0, days) / 365) : 0;
+      o = '<div>返してもらう額：<span class="big">' + yen(a + it) + '円</span></div><div>' + wa(f.due) + 'までに一括' + (it ? '（元金' + yen(a) + '円＋利息' + yen(it) + '円・' + days + '日分）' : '') + '</div>';
+    } else {
+      s = schedule(a, rate, f.instMode, num(f.count), num(f.per), f.start, num(f.payDay));
+      if (s.err) errs.push(s.err);
+      else { var tot = s.rows.reduce(function (x, r) { return x + r[2]; }, 0), ti = s.rows.reduce(function (x, r) { return x + r[4]; }, 0), n = s.rows.length;
+        if (n > 1 && daysBetween(f.giveDate, s.rows[0][1]) <= 0) errs.push('1回目の返済日が、お金を渡す日より前になっています');
+        o = '<div>' + instSentence(s, '') + '</div><div>返済総額：<span class="big">' + yen(tot) + '円</span>' + (ti ? '（うち利息' + yen(ti) + '円）' : '') + '</div><div>' + wa(s.rows[0][1]) + ' 〜 ' + wa(s.rows[n - 1][1]) + '</div>'; }
+    }
+    return {html: o, errs: errs, sched: s};
+  },
+  build: function (doc) {
+    var f = doc.f, a = num(f.amount), rate = num(f.rate), arts = [], c = TPL.loan.calc(f), how = f.giveHow === 'bank' ? '借主名義の預金口座に振り込む方法' : '現金を手渡す方法';
+    var p1 = f.give === 'done' ? ['貸主は、借主に対し、' + wa(f.giveDate) + '、金' + yen(a) + '円を' + how + 'により貸し付け、借主はこれを受け取った。'] : ['貸主は、借主に対し、金' + yen(a) + '円を貸し付けることを約し、' + wa(f.giveDate) + 'までに' + how + 'により交付する。借主はこれを借り受ける。'];
+    if (f.purpose) p1.push('借主は、借りたお金を' + f.purpose + 'に使う。');
+    arts.push({h: '貸付け', ps: p1});
+    var p2 = [], table = null;
+    if (f.repay === 'lump') {
+      var days = Math.max(0, daysBetween(f.giveDate, f.due)), it = rate > 0 ? Math.floor(a * rate / 100 * days / 365) : 0;
+      p2.push('借主は、' + wa(f.due) + 'までに、' + (it ? '元金' + yen(a) + '円及び第3条の利息' + yen(it) + '円の合計' + yen(a + it) + '円' : '前条の借入金' + yen(a) + '円') + 'を一括して返済する。');
+    } else {
+      var s = c.sched, rows = s.rows, n = rows.length;
+      p2.push('借主は、前条の借入金' + (rate > 0 ? '及び利息' : '') + 'を、' + (n ? wa(rows[0][1]) + 'から' + wa(rows[n - 1][1]) + 'まで、毎月' + dayWord(f.payDay) + '限り、' + instSentence(s, '') + '、別表「返済予定表」のとおり返済する。' : '別表のとおり返済する。'));
+      table = schedTable(s, rate > 0, '別表　返済予定表');
+    }
+    var payW = {bank: '貸主が指定する下記の預金口座に振り込む方法（振込手数料は借主の負担）', cash: '貸主に現金を持参する方法', either: '貸主が指定する下記の預金口座への振込み（振込手数料は借主の負担）又は貸主への現金の持参'}[f.payHow];
+    p2.push('返済は、' + payW + 'により行う。' + (f.payHow !== 'cash' && f.bankInfo ? '　振込先：' + f.bankInfo : ''));
+    p2.push('借主は、いつでも、残りの借入金の全部又は一部を期限前に返済することができる。' + (rate > 0 ? 'この場合の利息は、返済した日までの分とする。' : ''));
+    arts.push({h: '返済', ps: p2, table: table});
+    arts.push({h: '利息', ps: [rate > 0 ? (f.repay === 'lump' ? '利息は年' + rate + '％（年365日の日割計算）とし、借主は返済期日に元金とともに支払う。' : '利息は年' + rate + '％とし、借主は、毎月の返済日に、残元金に年利率の12分の1を掛けた額（1円未満切捨て）を、別表のとおり元金とともに支払う。') : '本件貸付けは無利息とする。']});
+    if (f.late === 'rate') arts.push({h: '遅延損害金', ps: ['借主が返済を怠ったときは、支払期日の翌日から支払いが済むまで、支払いが遅れた金額に対し年' + num(f.lateRate) + '％の割合による遅延損害金を支払う。']});
+    var items = [];
+    if (f.repay === 'inst') items.push(f.accel === '1' ? '分割金の支払いを1回でも怠ったとき' : '分割金の支払いを2回以上怠ったとき');
+    items.push('差押え、仮差押え若しくは強制執行を受け、又は破産手続開始等の申立てがあったとき', '住所を変えて貸主に知らせず、連絡が取れなくなったとき', 'その他この契約に違反したとき');
+    arts.push({h: '期限の利益の喪失', ps: ['借主について次のいずれかの事由が生じたときは、借主は、貸主からの通知・催告がなくても当然に期限の利益を失い、直ちに残りの借入金' + (rate > 0 ? '及び利息' : '') + 'の全額を支払う。'].concat(items.map(function (t, i) { return '（' + (i + 1) + '）' + t; }))});
+    arts.push({h: '届出', ps: ['借主は、住所、電話番号その他の連絡先を変えたときは、すぐに貸主に知らせる。']});
+    arts.push({h: '合意管轄', ps: ['この契約について争いが生じたときは、貸主の住所地を管轄する簡易裁判所又は地方裁判所を第一審の管轄裁判所とする。']});
+    arts.push({h: '協議', ps: ['この契約に定めのない事項又は解釈に疑義が生じた事項は、民法その他の法令に従い、貸主と借主が誠実に協議して解決する。']});
+    if (f.special) arts.push({h: '特約', ps: String(f.special).split(/\n+/)});
+    return {title: '金銭消費貸借契約書', intro: '貸主と借主（いずれも末尾に記載の者）は、次のとおり金銭消費貸借契約を締結する。', arts: arts};
+  }
+};
+
+/* ---- 車の売買 ---- */
+TPL.car = {
+  name: '車の売買', desc: '自動車売買契約書。車の情報・代金・支払い方・引渡し・名義変更・自動車税・不具合の対応を選べます。',
+  roles: function (f) { return f.me === 'buyer' ? {A: '買主', B: '売主'} : {A: '売主', B: '買主'}; },
+  defaults: function () { return {me: 'seller', carName: '', model: '', vin: '', plate: '', firstReg: '', km: '', inspState: 'date', inspDate: '', color: '', accident: 'none', accNote: '', extras: '', price: '', recycle: 'incl', recycleAmt: '', payType: 'cash', payDue: plusDays(7), dep: '', count: 6, start: nextMonth(), payDay: '25', bankInfo: '', deliveryDate: plusDays(7), deliveryPlace: '', regBy: 'buyer', regDays: 15, regFee: 0, tax: 'none', warranty: 'limited', wDays: '14', special: ''}; },
+  fields: [
+    {k: 'me', l: '自分の立場', t: 'radio', o: [['seller', '売る（売主）'], ['buyer', '買う（買主）']]},
+    {k: 'carName', l: '車名・グレード', t: 'text', req: 1, ph: '例：ダイハツ ムーヴ X'},
+    {k: 'model', l: '型式', t: 'text', ph: '例：DBA-LA100S'},
+    {k: 'vin', l: '車台番号', t: 'text', req: 1, ph: '例：LA100S-0123456'},
+    {k: 'plate', l: '登録番号（ナンバー）', t: 'text', ph: '例：群馬 580 あ 12-34'},
+    {k: 'firstReg', l: '初度登録（年式）', t: 'text', ph: '例：平成25年3月'},
+    {k: 'km', l: '走行距離', t: 'num', u: 'km'},
+    {k: 'inspState', l: '車検', t: 'radio', o: [['date', '残りあり'], ['none', '切れ・なし']]},
+    {k: 'inspDate', l: '車検の満了日', t: 'date', when: function (f) { return f.inspState === 'date'; }},
+    {k: 'color', l: '色', t: 'text', ph: '例：パールホワイト'},
+    {k: 'accident', l: '修復歴', t: 'radio', o: [['none', 'なし'], ['yes', 'あり'], ['unknown', '不明']]},
+    {k: 'accNote', l: '修復歴の内容', t: 'text', ph: '例：右フロント修理歴あり', when: function (f) { return f.accident === 'yes'; }},
+    {k: 'extras', l: '付属品（任意）', t: 'text', ph: '例：スタッドレスタイヤ4本、スペアキー'},
+    {k: 'price', l: '売買代金（総額）', t: 'yen', req: 1},
+    {k: 'recycle', l: 'リサイクル料金', t: 'radio', o: [['incl', '代金に含む'], ['sep', '別に払う'], ['na', '預託なし・不明']]},
+    {k: 'recycleAmt', l: 'リサイクル料金の額', t: 'yen', req: 1, when: function (f) { return f.recycle === 'sep'; }},
+    {k: 'payType', l: '支払い方', t: 'sel', o: [['cash', '引渡しの時に現金で一括'], ['bankBefore', '引渡し前に振込で一括'], ['deposit', '手付金＋残りは引渡しの時'], ['inst', '分割払い（毎月振込）']]},
+    {k: 'payDue', l: '振込の期限', t: 'date', req: 1, when: function (f) { return f.payType === 'bankBefore'; }},
+    {k: 'dep', l: '手付金', t: 'yen', req: 1, when: function (f) { return f.payType === 'deposit'; }},
+    {k: 'count', l: '分割の回数', t: 'num', u: '回', req: 1, when: function (f) { return f.payType === 'inst'; }},
+    {k: 'start', l: '1回目の月', t: 'month', req: 1, when: function (f) { return f.payType === 'inst'; }},
+    {k: 'payDay', l: '毎月の支払日', t: 'sel', o: DAYS, when: function (f) { return f.payType === 'inst'; }},
+    {k: 'bankInfo', l: '振込先（売主の口座）', t: 'text', ph: '例：○○銀行 ○○支店 普通 1234567 名義', when: function (f) { return f.payType === 'bankBefore' || f.payType === 'inst'; }},
+    {k: 'deliveryDate', l: '引渡し日', t: 'date', req: 1},
+    {k: 'deliveryPlace', l: '引渡し場所', t: 'text', ph: '例：売主の自宅（桐生市）'},
+    {k: 'regBy', l: '名義変更', t: 'radio', o: [['buyer', '買主が自分でやる'], ['seller', '売主が代行する']]},
+    {k: 'regDays', l: '名義変更の期限（引渡しから）', t: 'num', u: '日以内', when: function (f) { return f.regBy === 'buyer'; }},
+    {k: 'regFee', l: '名義変更の代行料（0なら代金に含む）', t: 'yen', when: function (f) { return f.regBy === 'seller'; }},
+    {k: 'tax', l: '今年度の自動車税', t: 'radio', o: [['none', '精算しない'], ['prorate', '月割りで精算する']]},
+    {k: 'warranty', l: '引渡し後に見つかった不具合', t: 'radio', o: [['limited', '期間を決めて対応する'], ['none', '現状渡し（保証なし）']], hint: function (f) { return f.warranty === 'none' ? '業者として一般の人に売るときは、「一切責任を負わない」という決め方は消費者契約法で無効になることがあります。個人どうしの売買向けです。' : ''; }},
+    {k: 'wDays', l: '対応する期間（引渡しから）', t: 'sel', o: [['7', '7日'], ['14', '14日'], ['30', '30日'], ['90', '3か月']], when: function (f) { return f.warranty === 'limited'; }},
+    {k: 'special', l: '特約（任意）', t: 'area'}
+  ],
+  calc: function (f) {
+    var p = num(f.price), errs = [], o = '', s = null, extra = (f.recycle === 'sep' ? num(f.recycleAmt) : 0) + (f.regBy === 'seller' ? num(f.regFee) : 0);
+    if (!(p > 0)) errs.push('売買代金を入れてください');
+    if (f.payType === 'deposit' && !(num(f.dep) > 0 && num(f.dep) < p)) errs.push('手付金は代金より少ない額で入れてください');
+    if (f.payType === 'inst') { s = schedule(p, 0, 'count', num(f.count), 0, f.start, num(f.payDay)); if (s.err) errs.push(s.err); }
+    o = '<div>買主が払う合計：<span class="big">' + yen(p + extra) + '円</span></div>' + (extra ? '<div class="muted">代金' + yen(p) + '円＋' + (f.recycle === 'sep' ? 'リサイクル料金' + yen(num(f.recycleAmt)) + '円' : '') + (f.regBy === 'seller' && num(f.regFee) ? '・代行料' + yen(num(f.regFee)) + '円' : '') + '</div>' : '');
+    if (s && !s.err) o += '<div>' + instSentence(s, '') + '（' + wa(s.rows[0][1]) + '〜）</div>';
+    if (f.payType === 'deposit' && num(f.dep) > 0) o += '<div>手付金' + yen(num(f.dep)) + '円・残り' + yen(p - num(f.dep)) + '円は引渡しの時</div>';
+    return {html: o, errs: errs, sched: s};
+  },
+  build: function (doc) {
+    var f = doc.f, p = num(f.price), arts = [], c = TPL.car.calc(f);
+    var kv = [['車名', f.carName], ['型式', f.model || '―'], ['車台番号', f.vin], ['登録番号', f.plate || '―'], ['初度登録', f.firstReg || '―'], ['走行距離', f.km !== '' && f.km != null ? yen(num(f.km)) + 'km（引渡し時のメーター表示）' : '―'], ['車検満了日', f.inspState === 'date' ? wa(f.inspDate) : 'なし（切れ）'], ['車体の色', f.color || '―'], ['修復歴', f.accident === 'yes' ? 'あり' + (f.accNote ? '（' + f.accNote + '）' : '') : f.accident === 'none' ? 'なし' : '不明'], ['付属品', f.extras || 'なし']];
+    var intro = '売主と買主（いずれも末尾に記載の者）は、下記の自動車（以下「本件車両」という。）の売買について、次のとおり契約する。';
+    arts.push({h: '売買', ps: ['売主は、本件車両' + (f.extras ? 'を付属品とともに' : 'を') + '買主に売り渡し、買主はこれを買い受ける。'], kv: kv});
+    arts.push({h: '売買代金', ps: ['売買代金は、金' + yen(p) + '円' + (f.recycle === 'incl' ? '（リサイクル料金相当額を含む）' : '') + 'とする。' + (f.recycle === 'sep' ? 'このほか、買主は、リサイクル料金相当額として金' + yen(num(f.recycleAmt)) + '円を売買代金とともに支払う。' : '')]});
+    var pay = [], table = null, bank = f.bankInfo ? '　振込先：' + f.bankInfo : '';
+    if (f.payType === 'cash') pay.push('買主は、売買代金を、本件車両の引渡しと引換えに現金で一括して支払う。');
+    else if (f.payType === 'bankBefore') pay.push('買主は、売買代金を、' + wa(f.payDue) + 'までに、売主の指定する預金口座に振り込んで一括して支払う（振込手数料は買主の負担）。' + bank);
+    else if (f.payType === 'deposit') { var d = num(f.dep); pay.push('買主は、この契約の成立時に手付金として金' + yen(d) + '円を支払い、残金' + yen(p - d) + '円を本件車両の引渡しと引換えに支払う。手付金は売買代金の一部に充てる。', '相手方が契約の履行に着手するまでは、買主は手付金を放棄して、売主は手付金の倍額を買主に返して、この契約を解除することができる。'); }
+    else { var s = c.sched, rows = s.rows, n = rows.length; pay.push('買主は、売買代金を、' + (n ? wa(rows[0][1]) + 'から' + wa(rows[n - 1][1]) + 'まで、毎月' + dayWord(f.payDay) + '限り、' + instSentence(s, '') + '、別表のとおり' : '別表のとおり') + '売主の指定する預金口座に振り込んで支払う（振込手数料は買主の負担）。' + bank, '買主が分割金の支払いを2回以上怠ったときは、売主からの通知・催告がなくても期限の利益を失い、直ちに残金全額を支払う。この場合、売主はこの契約を解除して本件車両の返還を求めることができる。'); table = schedTable(s, false, '別表　支払予定表'); }
+    arts.push({h: '支払方法', ps: pay, table: table});
+    arts.push({h: '引渡し', ps: ['売主は、' + wa(f.deliveryDate) + '、' + (f.deliveryPlace || '売主と買主が別に決める場所') + 'において、本件車両' + (f.extras ? '及び付属品' : '') + 'を買主に引き渡す。' + (f.payType === 'inst' ? '名義変更に必要な書類は、売買代金の支払いが全て済んだときに引き渡す。' : '売主は、引渡しの際、名義変更に必要な書類を買主に渡す。'), '本件車両の引渡し後に生じた本件車両の滅失・損傷その他の危険は、買主が負担する。']});
+    arts.push({h: '所有権の移転', ps: ['本件車両の所有権は、売買代金' + (f.recycle === 'sep' ? '等' : '') + 'の支払いが全て済んだときに、売主から買主に移る。']});
+    var reg = f.regBy === 'buyer' ? '買主は、' + (f.payType === 'inst' ? '名義変更に必要な書類を受け取った日' : '本件車両の引渡しを受けた日') + 'から' + (num(f.regDays) || 15) + '日以内に、自己の費用で移転登録（名義変更）を行い、完了後すみやかに新しい自動車検査証の写しを売主に送る。' : '売主は、買主から必要な書類（印鑑証明書・委任状等）を受け取った後、すみやかに移転登録（名義変更）の手続きを代行する。' + (num(f.regFee) > 0 ? 'その代行料は金' + yen(num(f.regFee)) + '円とし、買主が売買代金とともに支払う。' : 'その費用は売買代金に含む。');
+    arts.push({h: '名義変更', ps: [reg, '引渡し後、名義変更が済むまでの間に本件車両について生じた反則金、放置違反金、通行料金その他の負担は、買主が負う。']});
+    arts.push({h: '自動車税', ps: [f.tax === 'prorate' ? '本件車両の当年度の自動車税（種別割）は、引渡日の属する月の翌月から3月までの分を月割りで計算し、その額を買主が売主に支払う。' : '本件車両の当年度の自動車税（種別割）は、売主と買主の間で精算しない。', '翌年度以降の自動車税は買主が負担する。名義変更が遅れたために売主あてに納税通知が届いたときは、買主がその税額を売主に支払う。']});
+    var cond = ['本件車両は中古車であり、買主は、現車を確認し、前記の走行距離・年式・修復歴等の表示を承知のうえで買い受ける。'];
+    if (f.warranty === 'limited') { var w = {'7': '7日', '14': '14日', '30': '30日', '90': '3か月'}[f.wDays] || f.wDays + '日'; cond.push('引渡しから' + w + '以内に、エンジン、トランスミッションその他の主要な機関に、通常の使用によらない不具合（売主が告げていなかったものに限る。）が見つかり、買主がその期間内に売主に知らせたときは、売主は、修理し、又は売買代金を減額する。タイヤ、バッテリー、ブレーキパッド等の消耗品の摩耗・劣化は対象としない。', '前項の期間を過ぎた後に見つかった不具合については、売主が知りながら告げなかったものを除き、売主は責任を負わない。'); }
+    else cond.push('本件車両は現状有姿で引き渡すものとし、売主は、引渡し後に見つかった不具合について責任を負わない。ただし、売主が知りながら告げなかった事実については、この限りでない。');
+    arts.push({h: '車両の状態', ps: cond});
+    arts.push({h: '引渡し後の責任', ps: ['引渡し後に本件車両の運行によって生じた事故、交通違反その他一切の責任は、買主が負う。']});
+    arts.push({h: '解除', ps: ['売主又は買主がこの契約に違反し、相当の期間を定めて催告してもなお改めないときは、相手方は、この契約を解除し、損害の賠償を求めることができる。']});
+    arts.push({h: '協議', ps: ['この契約に定めのない事項又は解釈に疑義が生じた事項は、民法その他の法令に従い、売主と買主が誠実に協議して解決する。']});
+    if (f.special) arts.push({h: '特約', ps: String(f.special).split(/\n+/)});
+    return {title: '自動車売買契約書', intro: intro, arts: arts};
+  }
+};
+
+/* ---- 単発の仕事（業務委託） ---- */
+var TASKS = [['pickup', '車両の引取り・回送'], ['inspect', '継続検査（車検）の持込み・受検'], ['docs', '申請書類の提出・受取り'], ['deliver', '車両の納車・返却'], ['other', 'その他']];
+TPL.job = {
+  name: '単発の仕事を頼む（業務委託）', desc: '業務委託契約書。1日だけ車検の持込みや回送を頼むとき用。日当・交通費・費用・支払い方を決められます。',
+  roles: function () { return {A: '委託者', B: '受託者'}; },
+  defaults: function () { return {date: plusDays(3), meetTime: '08:30', endTime: '16:00', meetPlace: '', workPlace: '', tasks: ['pickup', 'inspect', 'deliver'], otherTask: '', cars: '', fee: '', travel: 'incl', travelAmt: '', costs: 'advance', ot: 'none', otRate: '', payWhen: 'same', payDue: plusDays(10), cancel: 'none', cancelPct: 50, license: 'yes', insurance: '車両の所有者が加入している任意保険（受託者が補償の対象に含まれることを事前に確認する）', special: ''}; },
+  fields: [
+    {k: 'date', l: '実施日', t: 'date', req: 1},
+    {k: 'meetTime', l: '集合時刻', t: 'time', req: 1},
+    {k: 'endTime', l: '終了予定時刻', t: 'time'},
+    {k: 'meetPlace', l: '集合場所', t: 'text', req: 1, ph: '例：桐生駅北口'},
+    {k: 'workPlace', l: '作業場所', t: 'text', ph: '例：群馬運輸支局（前橋市）'},
+    {k: 'tasks', l: 'お願いする仕事', t: 'checks', o: TASKS, req: 1},
+    {k: 'otherTask', l: 'その他の内容', t: 'text', req: 1, when: function (f) { return (f.tasks || []).indexOf('other') >= 0; }},
+    {k: 'cars', l: '対象の車（任意）', t: 'area', ph: '例：ムーヴ 群馬580あ12-34（お客様：○○様）'},
+    {k: 'fee', l: '報酬（日当）', t: 'yen', req: 1},
+    {k: 'travel', l: '交通費', t: 'radio', o: [['incl', '日当に含む'], ['actual', '実費を払う'], ['fixed', '別に定額で払う']]},
+    {k: 'travelAmt', l: '交通費の額', t: 'yen', req: 1, when: function (f) { return f.travel === 'fixed'; }},
+    {k: 'costs', l: '検査の費用・ガソリン代など', t: 'radio', o: [['advance', '先にお金を渡しておく'], ['reimburse', '立替えてもらって後で精算']]},
+    {k: 'ot', l: '予定より長引いたとき', t: 'radio', o: [['none', '追加なし'], ['hourly', '1時間ごとに追加で払う']]},
+    {k: 'otRate', l: '追加の額（1時間あたり）', t: 'yen', req: 1, when: function (f) { return f.ot === 'hourly'; }},
+    {k: 'payWhen', l: '報酬の支払い', t: 'radio', o: [['same', '終わった日に現金'], ['bank', '後日振込']]},
+    {k: 'payDue', l: '振込の期限', t: 'date', req: 1, when: function (f) { return f.payWhen === 'bank'; }},
+    {k: 'cancel', l: 'こちらの都合で前日・当日に取りやめたとき', t: 'radio', o: [['none', 'キャンセル料なし'], ['pct', '報酬の一部を払う']]},
+    {k: 'cancelPct', l: 'キャンセル料（報酬の何％）', t: 'pct', when: function (f) { return f.cancel === 'pct'; }},
+    {k: 'license', l: '車の運転', t: 'radio', o: [['yes', 'あり（運転免許が必要）'], ['no', 'なし']]},
+    {k: 'insurance', l: '運転中の事故に使う保険', t: 'text', when: function (f) { return f.license === 'yes'; }, hint: function () { return '運転者を家族などに限定している保険だと使えません。頼む前に確認しておくと安心です。'; }},
+    {k: 'special', l: '特約（任意）', t: 'area'}
+  ],
+  note: '業務委託は雇用（バイト）ではないので、細かい時間管理や作業のやり方を一つ一つ指示しすぎると、実態は雇用と見られることがあります。',
+  calc: function (f) {
+    var errs = [], fee = num(f.fee), t = f.travel === 'fixed' ? num(f.travelAmt) : 0;
+    if (!(fee > 0)) errs.push('報酬（日当）を入れてください');
+    if (!(f.tasks || []).length) errs.push('お願いする仕事を1つ以上選んでください');
+    if (f.payWhen === 'bank' && daysBetween(f.date, f.payDue) < 0) errs.push('振込の期限が実施日より前になっています');
+    var o = '<div>支払う報酬：<span class="big">' + yen(fee + t) + '円</span>' + (t ? '（日当' + yen(fee) + '円＋交通費' + yen(t) + '円）' : '') + '</div><div class="muted">' + (f.travel === 'actual' ? '交通費は実費で別途。' : '') + '車検の費用・ガソリン代などは別（' + (f.costs === 'advance' ? '先渡し' : '後で精算') + '）</div>';
+    return {html: o, errs: errs};
+  },
+  build: function (doc) {
+    var f = doc.f, fee = num(f.fee), arts = [];
+    var tasks = (f.tasks || []).map(function (k) { if (k === 'other') return f.otherTask || 'その他'; for (var i = 0; i < TASKS.length; i++) if (TASKS[i][0] === k) return TASKS[i][1]; return k; });
+    var kv = [['実施日', wa(f.date)], ['集合', (f.meetTime || '') + '　' + (f.meetPlace || '')], ['終了予定', f.endTime || '―'], ['作業場所', f.workPlace || '―'], ['業務の内容', tasks.join('、')]];
+    if (f.cars) kv.push(['対象の車両', f.cars]);
+    arts.push({h: '委託業務', ps: ['委託者は、次の業務（以下「本業務」という。）を受託者に委託し、受託者はこれを引き受ける。'], kv: kv});
+    var p2 = ['受託者は、自らの判断と責任において本業務を行う。ただし、検査の予約時刻、車両の受渡しの日時・場所その他本業務の内容として定めた事項は守る。', '受託者は、本業務の全部又は一部を第三者に再委託してはならない。'];
+    if (f.license === 'yes') p2.push('受託者は、有効な運転免許を持ち、道路交通法その他の法令を守って安全に運転する。');
+    arts.push({h: '業務の進め方', ps: p2});
+    var p3 = ['委託者は、本業務の報酬として金' + yen(fee) + '円を支払う。'];
+    p3.push({incl: '交通費は、前項の報酬に含む。', actual: '受託者が本業務のために要した交通費は、委託者が実費を支払う。', fixed: '委託者は、前項の報酬とは別に、交通費として金' + yen(num(f.travelAmt)) + '円を支払う。'}[f.travel]);
+    if (f.ot === 'hourly') p3.push('本業務が、受託者の責めによらない事情（検査場の混雑、委託者の都合等）により終了予定時刻を超えたときは、委託者は、超えた時間1時間につき金' + yen(num(f.otRate)) + '円（30分単位で計算）を追加で支払う。');
+    arts.push({h: '報酬', ps: p3});
+    arts.push({h: '費用', ps: ['本業務に必要な費用（自動車重量税、自賠責保険料、検査手数料その他の法定費用、燃料代、高速道路料金、駐車料金等）は委託者が負担する。' + (f.costs === 'advance' ? '委託者は必要な金額をあらかじめ受託者に渡し、受託者は本業務の完了後に領収書を添えて精算する。' : '受託者が立て替えた費用は、委託者が、領収書と引換えに報酬とあわせて支払う。')]});
+    arts.push({h: '支払い', ps: [f.payWhen === 'same' ? '委託者は、本業務の完了を確認した日に、報酬（交通費及び立替金を含む。）を現金で支払う。' : '委託者は、' + wa(f.payDue) + 'までに、報酬（交通費及び立替金を含む。）を受託者の指定する預金口座に振り込んで支払う。振込手数料は委託者の負担とする。']});
+    arts.push({h: '業務の完了', ps: ['本業務は、受託者が、車両並びに自動車検査証、検査標章、領収書その他の書類一式を委託者（又は委託者の指定する者）に引き渡し、委託者がこれを確認した時に完了する。']});
+    var p7 = ['受託者は、本業務中に事故、故障その他の異常が起きたときは、直ちに委託者に連絡し、その指示に従う。'];
+    if (f.license === 'yes' && f.insurance) p7.push('運転中の事故の補償には、' + f.insurance + 'を用いる。');
+    p7.push('受託者の故意又は重大な過失により委託者又は第三者に損害を与えたときは、受託者がその損害を賠償する。');
+    if (f.license === 'yes') p7.push('受託者自身の交通違反による反則金・罰金は、受託者が負担する。');
+    arts.push({h: '事故・違反', ps: p7});
+    arts.push({h: '秘密保持', ps: ['受託者は、本業務で知った顧客の氏名・住所、車両の情報その他の秘密を、本業務以外に使わず、第三者に漏らさない。この義務は本契約の終了後も続く。']});
+    arts.push({h: '取りやめ', ps: ['委託者又は受託者がやむを得ない事情で本業務を取りやめるときは、できるだけ早く相手方に知らせる。' + (f.cancel === 'pct' ? '委託者の都合により実施日の前日以降に本業務を取りやめたときは、委託者は、報酬の' + num(f.cancelPct) + '％を受託者に支払う。' : '')]});
+    arts.push({h: '契約の性質', ps: ['本契約は業務委託契約であり、委託者と受託者の間に雇用関係は生じない。受託者は、報酬について自ら税務上の申告を行う。']});
+    arts.push({h: '協議', ps: ['この契約に定めのない事項又は解釈に疑義が生じた事項は、委託者と受託者が誠実に協議して解決する。']});
+    if (f.special) arts.push({h: '特約', ps: String(f.special).split(/\n+/)});
+    return {title: '業務委託契約書', intro: '委託者と受託者（いずれも末尾に記載の者）は、次のとおり業務委託契約を締結する。', arts: arts};
+  }
+};
+
+/* ---- 自由に書く ---- */
+TPL.free = {
+  name: '自由に書く', desc: '書類の名前と本文を自分で書く白紙の雛形。念書・合意書・覚書などに。',
+  roles: function (f) { return {A: f.roleA || '甲', B: f.roleB || '乙'}; },
+  defaults: function () { return {title: '合意書', roleA: '甲', roleB: '乙', body: ''}; },
+  fields: [
+    {k: 'title', l: '書類の名前', t: 'text', req: 1, ph: '例：合意書、念書、覚書'},
+    {k: 'roleA', l: '自分の呼び方', t: 'text', ph: '例：甲、貸主、売主'},
+    {k: 'roleB', l: '相手の呼び方', t: 'text', ph: '例：乙、借主、買主'},
+    {k: 'body', l: '本文', t: 'area', req: 1, rows: 12, ph: '空の行で段落が分かれます。「第1条（…）」なども自由に書けます。'}
+  ],
+  calc: function (f) { var e = []; if (!String(f.body || '').trim()) e.push('本文を入れてください'); return {html: '', errs: e}; },
+  build: function (doc) { var f = doc.f; var paras = String(f.body || '').split(/\n\s*\n/).map(function (s) { return s.replace(/\s+$/, ''); }).filter(Boolean); return {title: f.title || '合意書', intro: '', arts: paras.map(function (p) { return {h: null, ps: p.split('\n'), raw: 1}; })}; }
+};
+var TPL_ORDER = ['loan', 'car', 'job', 'free'];
+
+/* ============================================================
+   契約書の表示（画面）
+   ============================================================ */
+function isItem(p) { return /^（\d+）/.test(p); }
+function paraList(a) { var out = [], n = 0; a.ps.forEach(function (p) { if (a.raw) { out.push({t: p, item: false, first: false}); return; } if (isItem(p)) { out.push({t: p, item: true}); return; } n++; out.push({t: (n > 1 ? zen(n) + '　' : '') + p, item: false, first: n === 1}); }); return out; }
+function artTitle(i, a) { return a.h ? '第' + (i + 1) + '条（' + a.h + '）' : ''; }
+function partyInfo(doc, ret) {
+  var T = TPL[doc.t], r = T.roles(doc.f), A = doc.A || {}, B = ret ? ret.B : null;
+  var a = {role: r.A, rows: [['住所', A.addr || '―'], ['氏名', (A.name || '―') + (A.biz ? '（' + A.biz + '）' : '')]].concat(A.tel ? [['電話', A.tel]] : []), sig: doc.sgA || '', at: doc.sgAt || '', noSign: !doc.sgA};
+  var b;
+  if (B) { b = {role: r.B, rows: [['住所', B.a], ['氏名', B.n], ['生年月日', wa(B.bd, true)]].concat(B.tel ? [['電話', B.tel]] : []).concat(B.bank ? [['振込先', B.bank]] : []).concat(B.lic ? [['運転免許', '有効な免許を持っていることを確認']] : []), sig: ret.sg, at: ret.at}; }
+  else b = {role: r.B, rows: [['住所', '（相手が入力）'], ['氏名', '（相手が入力）'], ['生年月日', '（相手が入力）']], sig: '', at: '', pending: true};
+  return [a, b];
+}
+function docHtml(doc, ret) {
+  var b = TPL[doc.t].build(doc), o = '<div class="paper"><div class="ptitle">' + esc(b.title) + '</div>';
+  if (b.intro) o += '<p class="pintro">' + esc(b.intro) + '</p>';
+  b.arts.forEach(function (a, i) {
+    o += '<div class="part">' + (a.h ? '<div class="phd">' + esc(artTitle(i, a)) + '</div>' : '');
+    paraList(a).forEach(function (p) { o += '<p class="pp' + (p.item ? ' item' : '') + (p.first ? ' first' : '') + '">' + esc(p.t) + '</p>'; });
+    if (a.kv) o += '<table class="kv">' + a.kv.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    if (a.table) { var t = a.table; o += '<div class="muted" style="margin-top:6px">' + esc(t.cap) + '</div><div class="tblwrap"><table><tr>' + t.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' + t.rows.map(function (r) { return '<tr>' + r.map(function (c, j) { return '<td' + (t.num.indexOf(j) >= 0 ? ' class="n"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; }
+    o += '</div>';
+  });
+  o += '<p class="pintro">本契約の成立を証するため、本書を電磁的記録により作成し、' + esc(TPL[doc.t].roles(doc.f).A) + '及び' + esc(TPL[doc.t].roles(doc.f).B) + 'がそれぞれ確認のうえ電子的に署名し、各自その電子データを保管する。</p>';
+  o += '<p style="margin:6px 0 0">契約締結日：' + (ret ? wa(ymd(new Date(ret.at))) : '<span class="pend">（相手がサインした日）</span>') + '</p>';
+  o += '<div class="parties">' + partyInfo(doc, ret).map(function (p) {
+    return '<div class="party"><div class="role">【' + esc(p.role) + '】</div><dl>' + p.rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd' + (p.pending ? ' class="pend"' : '') + '>' + esc(r[1]) + '</dd>'; }).join('') + '</dl><div class="sig">' + (p.sig ? '<img alt="サイン" src="' + sigImg(p.sig, 300, 100) + '">' : '<span class="none">' + (p.pending ? '（相手のサイン）' : '記名のみ（サインなし）') + '</span>') + '</div><div class="sat">' + (p.at ? '署名日時 ' + esc(dtStr(p.at)) : '') + '</div></div>';
+  }).join('') + '</div>';
+  o += '<div class="foot">文書番号 ' + fmtId(doc.id) + '　内容の指紋（SHA-256）' + docHash(doc).slice(0, 16) + '<br>作成 ' + esc(dtStr(doc.at)) + (ret ? '　相手の署名 ' + esc(dtStr(ret.at)) : '') + '<br>GCS電子署名ツール デジタルサイン君 ' + VERSION + '</div></div>';
+  return o;
+}
+
+/* ============================================================
+   PDF（画面に描いた紙を画像にして PDF にまとめる）
+   ============================================================ */
+var PDF_FONT = '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+var NOSTART = '、。，．）」』】〕〉》］｝・：；？！ー～ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ%）,.)]';
+function makePages(doc, ret) {
+  var W = 1240, H = 1754, ML = 118, MR = 118, MT = 120, MB = 150, CW = W - ML - MR, pages = [], cv, x, y;
+  function newPage() { cv = document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); pages.push({c: cv, x: x}); y = MT; }
+  function font(sz, bold) { x.font = (bold ? '700 ' : '400 ') + sz + 'px ' + PDF_FONT; }
+  function ensure(h) { if (y + h > H - MB) newPage(); }
+  function wrap(text, w1, w2) { var out = []; String(text).split('\n').forEach(function (seg) { var line = '', lw = 0, mw = w1; Array.from(seg).forEach(function (ch) { var cw = x.measureText(ch).width; if (lw + cw > mw && line) { if (NOSTART.indexOf(ch) >= 0) { line += ch; out.push(line); line = ''; lw = 0; mw = w2; return; } out.push(line); line = ch; lw = cw; mw = w2; } else { line += ch; lw += cw; } }); out.push(line); }); return out; }
+  function para(text, o) { o = o || {}; var sz = o.sz || 24, lh = sz * (o.lh || 1.72), ind = o.ind || 0, hang = o.hang == null ? ind : o.hang; font(sz, o.bold); var lines = wrap(text, CW - ind, CW - hang); lines.forEach(function (ln, i) { ensure(lh); x.fillStyle = o.color || '#111'; x.textAlign = o.center ? 'center' : 'left'; x.fillText(ln, o.center ? W / 2 : ML + (i ? hang : ind), y + sz); y += lh; }); x.textAlign = 'left'; }
+  function table(head, rows, widths, numCols, opts) {
+    opts = opts || {}; var sz = opts.sz || 20, pad = 9, lh = sz * 1.45, tw = widths.reduce(function (a, b) { return a + b; }, 0), ws = widths.map(function (w) { return w / tw * CW; });
+    function rowH(r) { font(sz, false); var mx = 1; r.forEach(function (c, j) { mx = Math.max(mx, wrap(String(c), ws[j] - pad * 2, ws[j] - pad * 2).length); }); return mx * lh + pad * 2 - 6; }
+    function drawRow(r, isHead) { var h = rowH(r), cx = ML; font(sz, isHead || opts.boldFirst && false); r.forEach(function (c, j) { if (isHead || (opts.kv && j === 0)) { x.fillStyle = '#eef2f7'; x.fillRect(cx, y, ws[j], h); } x.strokeStyle = '#9aa5b3'; x.lineWidth = 1.5; x.strokeRect(cx, y, ws[j], h); x.fillStyle = '#111'; font(sz, isHead || (opts.kv && j === 0)); var ls = wrap(String(c), ws[j] - pad * 2, ws[j] - pad * 2); ls.forEach(function (ln, k) { var tx = cx + pad; if (!isHead && numCols && numCols.indexOf(j) >= 0) { x.textAlign = 'right'; tx = cx + ws[j] - pad; } x.fillText(ln, tx, y + pad + sz + k * lh - 2); x.textAlign = 'left'; }); cx += ws[j]; }); y += h; }
+    if (head) { ensure(rowH(head) + rowH(rows[0] || head)); drawRow(head, true); }
+    rows.forEach(function (r) { var h = rowH(r); if (y + h > H - MB) { newPage(); if (head) drawRow(head, true); } drawRow(r, false); });
+    y += 10;
+  }
+  var b = TPL[doc.t].build(doc), roles = TPL[doc.t].roles(doc.f);
+  newPage();
+  para(b.title, {sz: 44, bold: 1, center: 1, lh: 1.5}); y += 18;
+  if (b.intro) para(b.intro, {ind: 24, hang: 0});
+  y += 6;
+  b.arts.forEach(function (a, i) {
+    if (a.h) { ensure(80); para(artTitle(i, a), {bold: 1}); }
+    paraList(a).forEach(function (p) { if (p.item) para(p.t, {ind: 24, hang: 72}); else if (a.raw) para(p.t, {ind: 0, hang: 0}); else para(p.t, {ind: p.first ? 24 : 0, hang: 24}); });
+    if (a.kv) { y += 4; table(null, a.kv, [28, 72], null, {kv: 1, sz: 21}); }
+    if (a.table) { y += 4; ensure(110); para(a.table.cap, {sz: 21, bold: 1}); table(a.table.head, a.table.rows, a.table.w, a.table.num, {sz: 19}); }
+    y += 8;
+  });
+  // 当事者欄（締めの文と同じページに置く）
+  var ps = partyInfo(doc, ret), colW = (CW - 30) / 2;
+  font(21, 0);
+  var rowsH = Math.max.apply(null, ps.map(function (p) { return p.rows.reduce(function (s, r) { return s + Math.min(3, wrap(r[1], colW - 150, colW - 150).length) * 31 + 6; }, 0); }));
+  var bh = 18 + 50 + rowsH + 20 + 200 + 20;
+  ensure(bh + 150);
+  para('本契約の成立を証するため、本書を電磁的記録により作成し、' + roles.A + '及び' + roles.B + 'がそれぞれ確認のうえ電子的に署名し、各自その電子データを保管する。', {ind: 24, hang: 0});
+  y += 6; para('契約締結日　' + (ret ? wa(ymd(new Date(ret.at))) : '　　年　　月　　日'), {});
+  ensure(bh); var top = y + 10;
+  ps.forEach(function (p, k) {
+    var cx = ML + k * (colW + 30), yy = top + 18; x.strokeStyle = '#8f9aa8'; x.lineWidth = 2; x.strokeRect(cx, top, colW, bh - 20);
+    font(26, 1); x.fillStyle = '#111'; x.fillText('【' + p.role + '】', cx + 18, yy + 26); yy += 50;
+    p.rows.forEach(function (r) { font(21, 0); x.fillStyle = '#5c6774'; x.fillText(r[0], cx + 18, yy + 21); x.fillStyle = p.pending ? '#9aa3ae' : '#111'; var ls = wrap(r[1], colW - 150, colW - 150); ls.slice(0, 3).forEach(function (ln, j) { x.fillText(ln, cx + 128, yy + 21 + j * 31); }); yy += Math.min(3, ls.length) * 31 + 6; });
+    var sy = top + bh - 20 - 200; x.strokeStyle = '#c3cad4'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx + 18, sy + 150); x.lineTo(cx + colW - 18, sy + 150); x.stroke();
+    font(18, 0); x.fillStyle = '#7a8491'; x.fillText('署名', cx + 18, sy + 18);
+    if (p.sig) { var st = decSig(p.sig), bd = sigBounds(st), padd = 14, bw = Math.max(60, bd[2] - bd[0] + padd * 2), bhh = Math.max(40, bd[3] - bd[1] + padd * 2), boxW = colW - 60, boxH = 140, k2 = Math.min(boxW / bw, boxH / bhh); var sh = st.map(function (s) { var o2 = []; for (var i = 0; i < s.length; i += 2) o2.push((s[i] - bd[0] + padd) * SIG_W / bw, (s[i + 1] - bd[1] + padd) * SIG_H / bhh); return o2; }); drawStrokes(x, sh, cx + 30 + (boxW - bw * k2) / 2, sy + 12 + (boxH - bhh * k2) / 2, bw * k2, bhh * k2, '#14213d', 7 * Math.max(bw / SIG_W, bhh / SIG_H) * 1.1); }
+    else { font(20, 0); x.fillStyle = '#9aa3ae'; x.textAlign = 'center'; x.fillText(p.pending ? '（相手のサイン）' : '記名のみ（サインなし）', cx + colW / 2, sy + 100); x.textAlign = 'left'; }
+    font(18, 0); x.fillStyle = '#5c6774'; if (p.at) x.fillText('署名日時　' + dtStr(p.at), cx + 18, sy + 184);
+  });
+  y = top + bh;
+  var hash = docHash(doc);
+  pages.forEach(function (pg, i) {
+    var c2 = pg.x; c2.font = '400 17px ' + PDF_FONT; c2.fillStyle = '#6d7784'; c2.strokeStyle = '#ccd3dc'; c2.lineWidth = 1; c2.beginPath(); c2.moveTo(ML, H - 104); c2.lineTo(W - MR, H - 104); c2.stroke();
+    c2.textAlign = 'left'; c2.fillText('文書番号 ' + fmtId(doc.id) + '　内容の指紋 SHA-256 ' + hash.slice(0, 32), ML, H - 78);
+    c2.fillText('作成 ' + dtStr(doc.at) + (ret ? '　相手の署名 ' + dtStr(ret.at) : '') + '　GCS電子署名ツール デジタルサイン君', ML, H - 52);
+    c2.textAlign = 'right'; c2.fillText((i + 1) + ' / ' + pages.length, W - MR, H - 78); c2.textAlign = 'left';
+  });
+  return pages.map(function (p) { return p.c; });
+}
+function latin1(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
+function pdfText(s) { var h = 'FEFF'; for (var i = 0; i < s.length; i++) h += ('000' + s.charCodeAt(i).toString(16)).slice(-4).toUpperCase(); return '<' + h + '>'; }
+function buildPdf(canvases, title) {
+  var parts = [], off = 0, xref = [];
+  function add(p) { var b = typeof p === 'string' ? latin1(p) : p; parts.push(b); off += b.length; }
+  function obj(n, body) { xref[n] = off; add(n + ' 0 obj\n'); (Array.isArray(body) ? body : [body]).forEach(add); add('\nendobj\n'); }
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  var n = canvases.length, kids = [];
+  for (var i = 0; i < n; i++) kids.push((4 + 3 * i) + ' 0 R');
+  var d = new Date(), ds = 'D:' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()), tzm = -d.getTimezoneOffset(); ds += (tzm >= 0 ? '+' : '-') + pad2(Math.floor(Math.abs(tzm) / 60)) + "'" + pad2(Math.abs(tzm) % 60) + "'";
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>');
+  obj(3, '<< /Title ' + pdfText(title) + ' /Producer (GCS Digital Sign-kun ' + VERSION + ') /CreationDate (' + ds + ') >>');
+  canvases.forEach(function (c, i) {
+    var p = 4 + 3 * i, du = c.toDataURL('image/jpeg', 0.84), jb = unb64u(du.slice(du.indexOf(',') + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+    obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
+    var cs = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(p + 1, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+    obj(p + 2, ['<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jb.length + ' >>\nstream\n', jb, '\nendstream']);
+  });
+  var xo = off, total = 4 + 3 * n; add('xref\n0 ' + total + '\n0000000000 65535 f \n');
+  for (var k = 1; k < total; k++) add(('000000000' + xref[k]).slice(-10) + ' 00000 n \n');
+  add('trailer\n<< /Size ' + total + ' /Root 1 0 R /Info 3 0 R >>\nstartxref\n' + xo + '\n%%EOF\n');
+  var all = new Uint8Array(off), q = 0; parts.forEach(function (b) { all.set(b, q); q += b.length; }); return all;
+}
+function pdfName(doc, ret) { var d = ret ? new Date(ret.at) : new Date(); return 'keiyaku_' + doc.t + '_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + doc.id.slice(0, 4) + '.pdf'; }
+function makePdf(doc, ret) { var b = TPL[doc.t].build(doc); return buildPdf(makePages(doc, ret), b.title + '（' + fmtId(doc.id) + '）'); }
+function savePdf(doc, ret, share) {
+  busy(true);
+  setTimeout(function () {
+    var bytes, name = pdfName(doc, ret);
+    try { bytes = makePdf(doc, ret); } catch (e) { busy(false); alertBox('PDFを作れませんでした', String(e && e.message || e)); return; }
+    busy(false);
+    if (APP && window.GCS.saveFile) { try { window.GCS.saveFile(name, 'application/pdf', b64(bytes)); toast('保存する場所を選んでください'); } catch (e) { alertBox('保存できませんでした', String(e)); } return; }
+    var file = null; try { file = new File([bytes], name, {type: 'application/pdf'}); } catch (e) {}
+    if (share && file && navigator.canShare && navigator.canShare({files: [file]})) { navigator.share({files: [file], title: name}).catch(function () {}); return; }
+    var url = URL.createObjectURL(file || new Blob([bytes], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 8000);
+    toast('PDFを保存しました（ダウンロード）');
+  }, 30);
+}
+window.onNativeSaved = function () { toast('PDFを保存しました'); };
+
+/* ============================================================
+   画面まわりの道具
+   ============================================================ */
+var ICON = {
+  logo: '<svg class="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#24364b"/><rect x="14" y="10" width="30" height="40" rx="3" fill="#fff"/><path d="M19 20h20M19 26h20M19 32h12" stroke="#b9c4d3" stroke-width="2.5"/><path d="M18 43c4-6 6 2 9-2s4-3 6 0" fill="none" stroke="#1a2838" stroke-width="2.5" stroke-linecap="round"/><path d="M42 46l12-26 5 2-12 26-6 3z" fill="#e8b923"/><path d="M42 46l-1 5 5-2z" fill="#1a2838"/></svg>',
+  back: '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  loan: '<svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#e8b923" stroke-width="2"/><path d="M8.5 7.5L12 12l3.5-4.5M12 12v5M9 12.5h6M9 15h6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+  car: '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M4 15v-3l2-5h12l2 5v3z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="16" r="1.8" fill="#e8b923"/><circle cx="16.5" cy="16" r="1.8" fill="#e8b923"/></svg>',
+  job: '<svg width="28" height="28" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M9 7V5h6v2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M4 12h16" stroke="#e8b923" stroke-width="1.8"/></svg>',
+  free: '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 11h7M9 14h7M9 17h4" stroke="#e8b923" stroke-width="1.8"/></svg>'
+};
+var app = document.getElementById('app');
+function render(html) { app.innerHTML = html; var b = $('.top .back', app); if (b) b.onclick = function () { history.length > 1 && S.depth > 0 ? history.back() : go('home', {}, true); }; }
+function topbar(title, sub, back) { return '<div class="top">' + (back ? '<button class="back">' + ICON.back + '戻る</button>' : ICON.logo) + '<div class="grow"><div class="ttl">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div></div>'; }
+var tt; function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('on'); }, 2600); }
+function busy(on) { $('#busy').classList.toggle('on', !!on); }
+function modal(html, bind) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); if (bind) bind($('#mbox')); }
+function closeModal() { $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
+function alertBox(t, m) { modal('<h4>' + esc(t) + '</h4><p>' + esc(m) + '</p><button class="btn primary" id="mok">OK</button>', function (b) { $('#mok', b).onclick = closeModal; }); }
+function confirmBox(t, m, okLabel, cb, danger) { modal('<h4>' + esc(t) + '</h4><p>' + esc(m) + '</p><button class="btn ' + (danger ? 'danger' : 'primary') + '" id="mok">' + esc(okLabel) + '</button><button class="btn" id="mng">やめる</button>', function (b) { $('#mok', b).onclick = function () { closeModal(); cb(); }; $('#mng', b).onclick = closeModal; }); }
+function copyText(t) {
+  function fb() { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); toast(ok ? 'コピーしました' : 'コピーできませんでした。長押しで選んでコピーしてください'); }
+  if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { toast('コピーしました'); }, fb); else fb();
+}
+function shareText(t) {
+  if (APP) { try { window.GCS.shareText(t); return; } catch (e) {} }
+  if (navigator.share) { navigator.share({text: t}).catch(function (e) { if (!e || e.name !== 'AbortError') copyText(t); }); return; }
+  copyText(t);
+}
+function lineHref(t) { return 'https://line.me/R/share?text=' + encodeURIComponent(t); }
+
+/* ---------- 入力フォーム ---------- */
+function fieldHtml(fd, f, prefix) {
+  var id = (prefix || 'f') + '_' + fd.k, v = f[fd.k], o = '<div class="fld" data-k="' + fd.k + '" id="w_' + id + '"><' + (fd.t === 'radio' || fd.t === 'checks' ? 'div class="lbl"' : 'label for="' + id + '"') + '>' + esc(fd.l) + (fd.req ? '<span class="req">必須</span>' : '') + '</' + (fd.t === 'radio' || fd.t === 'checks' ? 'div' : 'label') + '>';
+  if (fd.t === 'yen' || fd.t === 'num' || fd.t === 'pct') o += '<div class="unit"><input type="text" inputmode="' + (fd.t === 'pct' ? 'decimal' : 'numeric') + '" id="' + id + '" value="' + esc(fd.t === 'yen' && v !== '' && v != null ? yen(num(v)) : v) + '" placeholder="' + esc(fd.ph || '') + '"><span>' + (fd.t === 'yen' ? '円' : fd.t === 'pct' ? '％' : esc(fd.u || '')) + '</span></div>';
+  else if (fd.t === 'text') o += '<input type="text" id="' + id + '" value="' + esc(v) + '" placeholder="' + esc(fd.ph || '') + '">';
+  else if (fd.t === 'area') o += '<textarea id="' + id + '" rows="' + (fd.rows || 3) + '" placeholder="' + esc(fd.ph || '') + '">' + esc(v) + '</textarea>';
+  else if (fd.t === 'date' || fd.t === 'month' || fd.t === 'time') o += '<input type="' + fd.t + '" id="' + id + '" value="' + esc(v) + '">';
+  else if (fd.t === 'sel') o += '<select id="' + id + '">' + fd.o.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(v) === String(x[0]) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>';
+  else if (fd.t === 'radio') o += '<div class="seg" id="' + id + '">' + fd.o.map(function (x) { return '<button type="button" data-v="' + esc(x[0]) + '"' + (String(v) === String(x[0]) ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  else if (fd.t === 'checks') o += '<div class="checks" id="' + id + '">' + fd.o.map(function (x) { return '<label><input type="checkbox" value="' + esc(x[0]) + '"' + ((v || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '>' + esc(x[1]) + '</label>'; }).join('') + '</div>';
+  return o + '<div class="hint"></div></div>';
+}
+function bindFields(root, fds, f, prefix, onChange) {
+  function sync() {
+    fds.forEach(function (fd) {
+      var w = $('#w_' + (prefix || 'f') + '_' + fd.k, root); if (!w) return;
+      var show = !fd.when || fd.when(f); w.style.display = show ? '' : 'none';
+      var h = $('.hint', w); var ht = typeof fd.hint === 'function' ? fd.hint(f) : (fd.hint || ''); h.textContent = ht; h.style.display = ht ? '' : 'none';
+    });
+    if (onChange) onChange();
+  }
+  fds.forEach(function (fd) {
+    var id = (prefix || 'f') + '_' + fd.k, el = $('#' + id, root); if (!el) return;
+    if (fd.t === 'radio') $$('button', el).forEach(function (b) { b.onclick = function () { $$('button', el).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); f[fd.k] = b.getAttribute('data-v'); $('#w_' + id, root).classList.remove('err'); sync(); }; });
+    else if (fd.t === 'checks') $$('input', el).forEach(function (c) { c.onchange = function () { f[fd.k] = $$('input', el).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); $('#w_' + id, root).classList.remove('err'); sync(); }; });
+    else {
+      var h = function () { var v = el.value; if (fd.t === 'yen' || fd.t === 'num' || fd.t === 'pct') { f[fd.k] = v.trim() === '' ? '' : num(v); } else f[fd.k] = v; $('#w_' + id, root).classList.remove('err'); sync(); };
+      el.addEventListener('input', h); el.addEventListener('change', h);
+      if (fd.t === 'yen') el.addEventListener('blur', function () { if (el.value.trim() !== '') el.value = yen(num(el.value)); });
+    }
+  });
+  sync();
+  return sync;
+}
+function checkReq(root, fds, f, prefix) {
+  var bad = null;
+  fds.forEach(function (fd) { if (!fd.req || (fd.when && !fd.when(f))) return; var v = f[fd.k]; var empty = v == null || v === '' || (Array.isArray(v) && !v.length) || ((fd.t === 'yen' || fd.t === 'num') && !(num(v) > 0)); if (empty) { var w = $('#w_' + (prefix || 'f') + '_' + fd.k, root); if (w) { w.classList.add('err'); if (!bad) bad = w; } } });
+  if (bad) { bad.scrollIntoView({behavior: 'smooth', block: 'center'}); toast('赤い所を入れてください'); return false; }
+  return true;
+}
+
+/* ============================================================
+   画面
+   ============================================================ */
+var S = {depth: 0, draft: null, inDoc: null, ret: null};
+var VIEWS = {};
+function go(v, p, replace) { var st = {v: v, p: p || {}, d: replace ? S.depth : S.depth + 1}; try { if (replace) history.replaceState(st, ''); else history.pushState(st, ''); } catch (e) {} show(st); }
+function show(st) { S.depth = st.d || 0; S.cur = st; window.scrollTo(0, 0); (VIEWS[st.v] || VIEWS.home)(st.p || {}); }
+window.addEventListener('popstate', function (e) { if (e.state && e.state.v) show(e.state); else if (S.mode === 'creator') show({v: 'home', p: {}, d: 0}); });
+function statusBadge(it) { if (it.st === 'signed') return it.verify === 'ng' ? '<span class="badge b-ng">要確認</span>' : '<span class="badge b-signed">締結済み</span>'; if (it.st === 'sent') return '<span class="badge b-sent">サイン待ち</span>'; return '<span class="badge b-draft">下書き</span>'; }
+function itemTitle(it) { var T = TPL[it.t], f = it.f || {}; var s = T.name; if (it.t === 'loan') s = 'お金の貸し借り ' + (f.amount ? yen(num(f.amount)) + '円' : ''); if (it.t === 'car') s = (f.me === 'buyer' ? '車を買う ' : '車を売る ') + (f.carName || ''); if (it.t === 'job') s = '業務委託 ' + (f.date ? wa(f.date) : ''); if (it.t === 'free') s = f.title || '自由'; return s; }
+
+VIEWS.home = function () {
+  S.mode = 'creator';
+  var list = docs.slice().sort(function (a, b) { return (b.up || '').localeCompare(a.up || ''); });
+  render(topbar('デジタルサイン君', 'GCS電子署名ツール') + '<main>' +
+    '<button class="btn primary" id="new">＋ 新しく契約書を作る</button>' +
+    '<button class="btn gold" id="recv">相手から返ってきたリンクを取り込む</button>' +
+    '<div class="card"><h3>作った契約書</h3>' + (list.length ? '<div class="list">' + list.map(function (it) { return '<button class="it" data-id="' + it.id + '"><div class="grow"><div class="nm">' + esc(itemTitle(it)) + '</div><div class="ds">' + (it.st === 'signed' && it.ret ? '相手：' + esc(it.ret.B.n) + '　' + esc(dtStr(it.ret.at)) : '作成 ' + esc(dtStr(it.up))) + '</div></div>' + statusBadge(it) + '</button>'; }).join('') + '</div>' : '<p class="muted">まだありません。「新しく契約書を作る」から始めます。</p>') + '</div>' +
+    '<button class="btn" id="cfg">設定（自分の情報・いつものサイン）</button>' +
+    (!cfg.name ? '<div class="warn">最初に「設定」で自分の名前・住所を入れておくと、毎回自動で入ります。</div>' : '') +
+    '<p class="cred">GCS電子署名ツール デジタルサイン君 ' + VERSION + '<br>製作者 Naohisa Akiyama</p></main>');
+  $('#new').onclick = function () { go('pick'); };
+  $('#recv').onclick = function () { go('receive'); };
+  $('#cfg').onclick = function () { go('settings'); };
+  $$('.it').forEach(function (b) { b.onclick = function () { var it = findDoc(b.getAttribute('data-id')); if (!it) return; if (it.st === 'draft') { S.draft = JSON.parse(JSON.stringify(it)); go('edit'); } else go('detail', {id: it.id}); }; });
+};
+
+VIEWS.pick = function () {
+  render(topbar('どの契約書を作る？', '', true) + '<main>' + TPL_ORDER.map(function (k) { var T = TPL[k]; return '<button class="tpl" data-k="' + k + '"><div class="ic">' + ICON[k] + '</div><div><div class="nm">' + esc(T.name) + '</div><div class="ds">' + esc(T.desc) + '</div></div></button>'; }).join('') + '</main>');
+  $$('.tpl').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); S.draft = {id: rid(), t: k, f: TPL[k].defaults(), A: {name: cfg.name, biz: k === 'loan' || k === 'free' ? '' : cfg.biz, addr: cfg.addr, tel: cfg.tel}, st: 'draft'}; go('edit', {}, true); }; });
+};
+
+var A_FIELDS = [{k: 'name', l: '氏名', t: 'text', req: 1, ph: '例：山田 太郎'}, {k: 'biz', l: '屋号（任意）', t: 'text', ph: '例：車両管理サービスGCS'}, {k: 'addr', l: '住所', t: 'text', req: 1}, {k: 'tel', l: '電話番号（任意）', t: 'text', ph: '例：090-1234-5678'}];
+VIEWS.edit = function () {
+  var d = S.draft; if (!d) return go('home', {}, true);
+  var T = TPL[d.t], roles = T.roles(d.f);
+  render(topbar(T.name, '条件を入れる', true) + '<main>' +
+    '<div class="card"><h3><span class="no">1</span>条件</h3>' + T.fields.map(function (fd) { return fieldHtml(fd, d.f, 'f'); }).join('') + (T.note ? '<div class="warn">' + esc(T.note) + '</div>' : '') + '</div>' +
+    '<div class="card"><h3><span class="no">2</span>自分の情報（<span id="arole">' + esc(roles.A) + '</span>）</h3>' + A_FIELDS.map(function (fd) { return fieldHtml(fd, d.A, 'a'); }).join('') + '<p class="muted mt0">ここで直した内容は、次から最初に入るようになります。</p></div>' +
+    '<div class="card"><h3>まとめ</h3><div class="sum" id="sum"></div><div id="errs"></div></div>' +
+    '<button class="btn primary" id="next">契約書を確認する →</button><button class="btn" id="saveDraft">下書き保存</button></main>');
+  var main = $('main');
+  function upd() { var c = T.calc(d.f); $('#sum').innerHTML = c.html || '<span class="muted">（内容は次の画面で確認できます）</span>'; $('#errs').innerHTML = c.errs.map(function (e) { return '<div class="bad">' + esc(e) + '</div>'; }).join(''); var r = T.roles(d.f); $('#arole').textContent = r.A; }
+  bindFields(main, T.fields, d.f, 'f', upd);
+  bindFields(main, A_FIELDS, d.A, 'a', null);
+  function keep() { d.up = new Date().toISOString(); var it = findDoc(d.id); if (it) Object.assign(it, JSON.parse(JSON.stringify(d))); else docs.push(JSON.parse(JSON.stringify(d))); saveDocs(); cfg.name = d.A.name || cfg.name; cfg.addr = d.A.addr || cfg.addr; cfg.tel = d.A.tel || cfg.tel; if (d.A.biz) cfg.biz = d.A.biz; saveCfg(); }
+  $('#saveDraft').onclick = function () { keep(); toast('下書きを保存しました'); };
+  $('#next').onclick = function () {
+    if (!checkReq(main, T.fields, d.f, 'f') || !checkReq(main, A_FIELDS, d.A, 'a')) return;
+    var c = T.calc(d.f); if (c.errs.length) { $('#errs').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('直す所があります'); return; }
+    keep(); go('review');
+  };
+};
+
+VIEWS.review = function () {
+  var d = S.draft; if (!d) return go('home', {}, true);
+  var T = TPL[d.t], roles = T.roles(d.f), tmp = {v: 1, tv: 1, t: d.t, id: d.id, at: new Date().toISOString(), A: d.A, f: d.f, sgA: '', sgAt: ''};
+  var hasSaved = !!cfg.sig, mode = hasSaved ? 'saved' : 'draw';
+  render(topbar('内容の確認', T.name, true) + '<main>' +
+    '<div class="card"><h3><span class="no">3</span>契約書の中身</h3>' + docHtml(tmp, null) + '<button class="btn small" id="fix">条件を直す</button></div>' +
+    '<div class="card"><h3><span class="no">4</span>自分（' + esc(roles.A) + '）のサイン</h3>' +
+    '<div class="seg" id="sm">' + (hasSaved ? '<button data-v="saved">いつものサイン</button>' : '') + '<button data-v="draw">ここで書く</button><button data-v="none">サインしない（記名のみ）</button></div>' +
+    '<div id="sv" style="margin-top:10px">' + (hasSaved ? '<div class="padwrap" style="padding:6px;text-align:center"><img style="max-width:100%;height:110px;object-fit:contain" src="' + sigImg(cfg.sig, 360, 120) + '"></div>' : '') + '</div>' +
+    '<div id="dv" style="margin-top:10px">' + padHtml('padA') + '<label class="agree" style="margin-top:8px"><input type="checkbox" id="keepSig" checked>このサインを「いつものサイン」にする</label></div>' +
+    '<div id="nv" style="margin-top:10px" class="muted">自分の欄は名前だけ（サインなし）になります。</div></div>' +
+    '<div class="card"><h3><span class="no">5</span>相手にサインしてもらう</h3>' +
+    '<button class="btn primary" id="byUrl">URLを送ってサインしてもらう（LINEなど）</button>' +
+    '<button class="btn" id="here">この場で、このスマホにサインしてもらう</button>' +
+    '<p class="muted">URLの中に契約の中身が入っています。サーバーには保存されません。相手がサインすると「返信リンク」が届くので、ホームの「取り込む」に貼り付けます。</p></div></main>');
+  var pad = bindPad('padA');
+  function setMode(m) { mode = m; $$('#sm button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === m); }); $('#sv').style.display = m === 'saved' ? '' : 'none'; $('#dv').style.display = m === 'draw' ? '' : 'none'; $('#nv').style.display = m === 'none' ? '' : 'none'; if (m === 'draw') window.dispatchEvent(new Event('resize')); }
+  $$('#sm button').forEach(function (b) { b.onclick = function () { setMode(b.getAttribute('data-v')); }; });
+  setMode(mode);
+  $('#fix').onclick = function () { history.back(); };
+  function finalize() {
+    var sg = '';
+    if (mode === 'saved') sg = cfg.sig;
+    else if (mode === 'draw') { if (pad.isEmpty()) { toast('サインを書いてください'); $('#padA').scrollIntoView({behavior: 'smooth', block: 'center'}); return null; } sg = pad.get(); if ($('#keepSig').checked) { cfg.sig = sg; saveCfg(); } }
+    var now = new Date().toISOString();
+    var doc = {k: 's', v: 1, tv: 1, t: d.t, id: d.id, at: now, A: JSON.parse(JSON.stringify(d.A)), f: JSON.parse(JSON.stringify(d.f)), sgA: sg, sgAt: sg ? now : ''};
+    var it = findDoc(d.id); if (!it) { it = {id: d.id}; docs.push(it); }
+    Object.assign(it, {t: d.t, f: doc.f, A: doc.A, st: 'sent', doc: doc, up: now, h: docHash(doc)}); saveDocs();
+    return {it: it, doc: doc};
+  }
+  $('#byUrl').onclick = function () { var r = finalize(); if (!r) return; pack(r.doc).then(function (p) { r.it.link = baseUrl() + '#s=' + p; saveDocs(); S.draft = null; go('sent', {id: r.it.id}, true); }); };
+  $('#here').onclick = function () { var r = finalize(); if (!r) return; S.draft = null; S.inDoc = r.doc; go('sign', {local: 1, id: r.it.id}, true); };
+};
+
+function sendMessage(it) { var roles = TPL[it.t].roles(it.f), A = it.doc.A; return '【契約書の確認とサインのお願い】\n' + (A.name || '') + (A.biz ? '（' + A.biz + '）' : '') + 'から「' + TPL[it.t].build(it.doc).title + '」が届いています。\n下のリンクを開いて内容を確認し、' + roles.B + 'の欄に名前・住所・生年月日を入れて、指でサインしてください。\n' + it.link; }
+VIEWS.sent = function (p) {
+  var it = findDoc(p.id); if (!it) return go('home', {}, true);
+  var msg = sendMessage(it);
+  render(topbar('URLを送る', itemTitle(it), true) + '<main><div class="card"><h3>このURLを相手に送ってください</h3><div class="linkbox">' + esc(it.link) + '</div>' + (it.link.length > 7000 ? '<div class="warn">URLがとても長いです（' + it.link.length + '文字）。特約や本文を短くすると送りやすくなります。</div>' : '') +
+    (APP ? '<button class="btn line" id="sh">LINEなどで送る</button>' : '<a class="btn line" href="' + esc(lineHref(msg)) + '" target="_blank" rel="noopener">LINEで送る</a><button class="btn" id="sh">ほかのアプリで送る</button>') +
+    '<button class="btn" id="cp">URLをコピー</button></div>' +
+    '<div class="card"><h3>このあとの流れ</h3><p class="muted mt0">① 相手がURLを開いて、名前・住所・生年月日を入れてサイン<br>② 相手から「返信リンク」が届く<br>③ ホームの「返ってきたリンクを取り込む」に貼り付け → 締結済みになって、PDFが作れます</p></div>' +
+    '<button class="btn" id="home">ホームへ</button></main>');
+  $('#sh').onclick = function () { shareText(msg); };
+  $('#cp').onclick = function () { copyText(it.link); };
+  $('#home').onclick = function () { go('home', {}, true); };
+};
+
+/* ---- 相手のサイン画面 ---- */
+var B_DOB_YEARS = (function () { var y = new Date().getFullYear(), a = []; for (var i = y - 15; i >= 1925; i--) a.push(i); return a; })();
+VIEWS.sign = function (p) {
+  var doc = S.inDoc; if (!doc || !TPL[doc.t]) return errorView('リンクが読めませんでした', 'リンクが途中で切れている可能性があります。送ってくれた人に、もう一度送ってもらってください。');
+  var T = TPL[doc.t], roles = T.roles(doc.f), f = doc.f, A = doc.A || {};
+  S.mode = p.local ? 'creator' : 'signer';
+  var needBank = doc.t === 'job' && f.payWhen === 'bank', needLic = doc.t === 'job' && f.license === 'yes';
+  var from = (A.name || '') + (A.biz ? '（' + A.biz + '）' : '');
+  render(topbar('契約書の確認とサイン', from ? from + 'さんから' : '', !!p.local) + '<main>' +
+    '<div class="steps"><span>1 読む</span><span>2 あなたの情報</span><span>3 サイン</span></div>' +
+    (p.local ? '<div class="warn">ここから先は相手（' + esc(roles.B) + '）に書いてもらう画面です。スマホを渡してください。</div>' : '') +
+    '<div class="card"><h3><span class="no">1</span>契約書の内容を読んでください</h3>' + docHtml(doc, null) + '</div>' +
+    '<div class="card"><h3><span class="no">2</span>あなた（' + esc(roles.B) + '）の情報</h3>' +
+    '<div class="fld" id="w_bn"><label for="bn">氏名<span class="req">必須</span></label><input type="text" id="bn" autocomplete="name" placeholder="例：山田 太郎"></div>' +
+    '<div class="fld" id="w_ba"><label for="ba">住所<span class="req">必須</span></label><input type="text" id="ba" autocomplete="street-address" placeholder="例：群馬県桐生市○○町1-2-3"></div>' +
+    '<div class="fld" id="w_bd"><div class="lbl">生年月日<span class="req">必須</span></div><div class="dob"><select id="by"><option value="">年</option>' + B_DOB_YEARS.map(function (y) { var e = era(y, 6, 1); return '<option value="' + y + '">' + y + '（' + e[0] + (e[1] === 1 ? '元' : e[1]) + '）</option>'; }).join('') + '</select><select id="bm"><option value="">月</option>' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return '<option value="' + m + '">' + m + '月</option>'; }).join('') + '</select><select id="bdd"><option value="">日</option>' + DAYS.slice(0, 28).concat([['29', '29日'], ['30', '30日'], ['31', '31日']]).map(function (d) { return '<option value="' + d[0] + '">' + d[0] + '日</option>'; }).join('') + '</select></div></div>' +
+    '<div class="fld" id="w_bt"><label for="bt">電話番号' + (doc.t === 'free' || doc.t === 'car' ? '（任意）' : '<span class="req">必須</span>') + '</label><input type="tel" id="bt" autocomplete="tel" placeholder="例：090-1234-5678"></div>' +
+    (needBank ? '<div class="fld" id="w_bb"><label for="bb">報酬の振込先<span class="req">必須</span></label><input type="text" id="bb" placeholder="例：○○銀行 ○○支店 普通 1234567 名義"></div>' : '') +
+    (needLic ? '<label class="agree" id="w_bl"><input type="checkbox" id="bl">有効な運転免許を持っています（当日、免許証を見せます）</label>' : '') +
+    '</div>' +
+    '<div class="card"><h3><span class="no">3</span>サイン</h3>' + padHtml('padB') + '</div>' +
+    '<label class="agree" id="w_ag"><input type="checkbox" id="ag">上の契約書の内容を読み、同意しました</label>' +
+    '<button class="btn primary" id="done">サインして完了する</button>' +
+    '<p class="muted center">入力した内容は' + esc(A.name || '相手') + 'さんへの返信にだけ使われます。</p></main>');
+  var pad = bindPad('padB', function () { $('#padB').style.borderColor = ''; });
+  $$('input,select', app).forEach(function (el) { el.addEventListener('input', function () { var w = el.closest('.fld,.agree'); if (w) w.classList.remove('err'); }); el.addEventListener('change', function () { var w = el.closest('.fld,.agree'); if (w) { w.classList.remove('err'); w.style.borderColor = ''; } }); });
+  $('#done').onclick = function () {
+    var bad = null; function req(id, ok) { if (!ok) { var w = $('#w_' + id); w.classList.add('err'); if (w.classList.contains('agree')) w.style.borderColor = 'var(--ng)'; if (!bad) bad = w; } }
+    var n = $('#bn').value.trim(), a = $('#ba').value.trim(), y = $('#by').value, m = $('#bm').value, dd = $('#bdd').value, tel = $('#bt').value.trim();
+    var bd = y && m && dd ? y + '-' + pad2(+m) + '-' + pad2(+dd) : '';
+    var bdOk = !!parseYmd(bd) && parseYmd(bd).getDate() === +dd;
+    req('bn', n.length >= 2); req('ba', a.length >= 5); req('bd', bdOk);
+    if (!(doc.t === 'free' || doc.t === 'car')) req('bt', tel.replace(/\D/g, '').length >= 10);
+    if (needBank) req('bb', $('#bb').value.trim().length >= 4);
+    if (needLic) req('bl', $('#bl').checked);
+    if (pad.isEmpty()) { $('#padB').style.borderColor = 'var(--ng)'; if (!bad) bad = $('#padB'); }
+    req('ag', $('#ag').checked);
+    if (bad) { bad.scrollIntoView({behavior: 'smooth', block: 'center'}); toast(pad.isEmpty() && bad.id === 'padB' ? 'サインを書いてください' : '赤い所を確認してください'); return; }
+    var B = {n: n, a: a, bd: bd, tel: tel}; if (needBank) B.bank = $('#bb').value.trim(); if (needLic) B.lic = 1;
+    var ret = {k: 'r', v: 1, d: doc, B: B, sg: pad.get(), at: new Date().toISOString(), tz: -new Date().getTimezoneOffset(), ua: String(navigator.userAgent || '').slice(0, 160)};
+    if (p.local) {
+      var it = findDoc(p.id) || {id: doc.id}; if (!findDoc(doc.id)) docs.push(it);
+      Object.assign(it, {t: doc.t, f: doc.f, A: doc.A, doc: doc, st: 'signed', ret: ret, verify: 'local', up: ret.at}); saveDocs();
+      S.inDoc = null; go('detail', {id: it.id, fresh: 1}, true);
+    } else { S.ret = ret; pack(ret).then(function (pk) { S.retLink = baseUrl() + '#r=' + pk; go('bdone', {}, true); }); }
+  };
+};
+function retMessage(ret, link) { var r = TPL[ret.d.t].roles(ret.d.f); return '【サインしました】\n「' + TPL[ret.d.t].build(ret.d).title + '」に' + r.B + 'としてサインしました。\n' + ret.B.n + '\n下のリンクがサイン済みの契約書です。\n' + link; }
+VIEWS.bdone = function () {
+  var ret = S.ret; if (!ret) return errorView('表示できません', 'もう一度リンクを開いてください。');
+  var A = ret.d.A || {}, link = S.retLink, msg = retMessage(ret, link);
+  render(topbar('サインが済みました', '', false) + '<main><div class="card center"><div class="big-ok">✓</div><h3 style="justify-content:center">あと1つ！</h3><p style="margin:0">下のボタンで <b>' + esc(A.name || '相手') + 'さん</b> に送り返してください。<br>送り返すと契約が成立します。</p></div>' +
+    '<a class="btn line" href="' + esc(lineHref(msg)) + '" target="_blank" rel="noopener">LINEで送り返す</a>' +
+    '<button class="btn primary" id="sh">ほかのアプリで送り返す</button><button class="btn" id="cp">返信リンクをコピー</button>' +
+    '<div class="card"><h3>控え（あなたの保存用）</h3><button class="btn" id="pdf">控えのPDFを保存する</button>' + (navigator.canShare ? '<button class="btn" id="pdfs">PDFを共有する</button>' : '') + '<p class="muted">うまく保存できない時は、画面右上のメニューから「ブラウザで開く」を選んでからもう一度押してください。返信リンクを開けば、いつでも控えを見られます。</p></div>' +
+    '<div class="card"><h3>サイン済みの契約書</h3>' + docHtml(ret.d, ret) + '</div></main>');
+  $('#sh').onclick = function () { shareText(msg); };
+  $('#cp').onclick = function () { copyText(link); };
+  $('#pdf').onclick = function () { savePdf(ret.d, ret, false); };
+  if ($('#pdfs')) $('#pdfs').onclick = function () { savePdf(ret.d, ret, true); };
+};
+VIEWS.final = function () {
+  var ret = S.ret; if (!ret || !ret.d || !TPL[ret.d.t]) return errorView('リンクが読めませんでした', 'リンクが途中で切れている可能性があります。');
+  S.mode = 'signer';
+  render(topbar('サイン済みの契約書', TPL[ret.d.t].build(ret.d).title, false) + '<main>' +
+    '<div class="card"><button class="btn primary" id="pdf">PDFを保存する</button>' + (navigator.canShare ? '<button class="btn" id="pdfs">PDFを共有する</button>' : '') + '<p class="muted">デジタルサイン君（アプリ）に取り込むときは、このページのリンクをコピーして、アプリの「返ってきたリンクを取り込む」に貼り付けてください。</p><button class="btn" id="cp">このページのリンクをコピー</button></div>' +
+    '<div class="card">' + docHtml(ret.d, ret) + '</div></main>');
+  $('#pdf').onclick = function () { savePdf(ret.d, ret, false); };
+  if ($('#pdfs')) $('#pdfs').onclick = function () { savePdf(ret.d, ret, true); };
+  $('#cp').onclick = function () { copyText(location.href); };
+};
+
+/* ---- 受け取り ---- */
+VIEWS.receive = function () {
+  render(topbar('返ってきたリンクを取り込む', '', true) + '<main><div class="card"><h3>相手から届いた返信リンクを貼り付け</h3><div class="fld"><textarea id="paste" rows="6" placeholder="LINEで届いたメッセージを長押し→コピーして、ここに貼り付け（文章ごとでもOK）"></textarea></div><button class="btn primary" id="go">取り込む</button><p class="muted">送ったときの内容と比べて、金額などが書き換えられていないか自動で確かめます。</p></div></main>');
+  $('#go').onclick = function () {
+    var pl = findPayload($('#paste').value);
+    if (!pl) { alertBox('リンクが見つかりません', '「#r=」を含む返信リンクを貼り付けてください。'); return; }
+    if (pl.k === 's') { alertBox('これは送った方のリンクです', '相手がサインした後に届く「返信リンク」を貼り付けてください。'); return; }
+    unpack(pl.v).then(function (ret) {
+      if (!ret || ret.k !== 'r' || !ret.d || !TPL[ret.d.t]) throw Error('x');
+      var it = findDoc(ret.d.id), verify;
+      if (it && it.doc) verify = docHash(it.doc) === docHash(ret.d) ? 'ok' : 'ng'; else verify = 'noorig';
+      function store() { if (!it) { it = {id: ret.d.id}; docs.push(it); } if (verify === 'ng') { it = {id: ret.d.id + '-' + rid().slice(0, 3)}; docs.push(it); } Object.assign(it, {t: ret.d.t, f: ret.d.f, A: ret.d.A, doc: it.doc && verify === 'ok' ? it.doc : ret.d, st: 'signed', ret: ret, verify: verify, up: new Date().toISOString()}); saveDocs(); go('detail', {id: it.id, fresh: 1}, true); }
+      if (verify === 'ng') confirmBox('送った内容と違います', '金額などの中身が、あなたが送った時から書き換えられています。この返信は信用しないでください。記録として別に保存しますか？', '別に保存する', store, true);
+      else store();
+    }).catch(function () { alertBox('読み込めませんでした', 'リンクが途中で切れている可能性があります。相手にもう一度送ってもらってください。'); });
+  };
+};
+
+/* ---- 詳細 ---- */
+VIEWS.detail = function (p) {
+  var it = findDoc(p.id); if (!it) return go('home', {}, true);
+  var signed = it.st === 'signed' && it.ret, doc = signed ? it.ret.d : it.doc, B = signed ? it.ret.B : null, roles = TPL[it.t].roles(it.f);
+  var ver = signed ? ({ok: '<div class="good">✓ 送った内容のまま、相手がサインしています（改ざんなし）。</div>', local: '<div class="good">✓ この場で相手にサインしてもらいました。</div>', noorig: '<div class="warn">このスマホに送った時の控えがないため、書き換えの確認はできていません（別のスマホで作った契約など）。</div>', ng: '<div class="bad">✗ 送った時の内容と違います。金額などが書き換えられています。この返信は信用しないでください。</div>'}[it.verify] || '') : '';
+  var age = B ? ageAt(B.bd, it.ret.at) : null;
+  render(topbar(itemTitle(it), signed ? '締結済み' : 'サイン待ち', true) + '<main>' + ver +
+    (age !== null && age < 18 ? '<div class="warn">相手は' + age + '歳（18歳未満）です。未成年者との契約は、親の同意がないと取り消されることがあります。</div>' : '') +
+    (signed ? '<div class="card"><button class="btn primary" id="pdf">PDFを保存する</button><button class="btn" id="shr">相手に控えを送る（リンク）</button></div>'
+      : '<div class="card"><h3>相手のサイン待ちです</h3><button class="btn line" id="resend">URLをもう一度送る</button><button class="btn" id="here">この場でサインしてもらう</button><button class="btn gold" id="recv">返ってきたリンクを取り込む</button></div>') +
+    '<div class="card">' + docHtml(doc, signed ? it.ret : null) + '</div>' +
+    '<button class="btn" id="dup">この内容をコピーして新しく作る</button><button class="btn danger" id="del">削除</button></main>');
+  if (signed) {
+    $('#pdf').onclick = function () { savePdf(doc, it.ret, false); };
+    $('#shr').onclick = function () { busy(true); pack(it.ret).then(function (pk) { busy(false); var link = baseUrl() + '#r=' + pk; shareText('【契約書の控え】\n「' + TPL[it.t].build(doc).title + '」のサイン済みの控えです。リンクを開くとPDFで保存できます。\n' + link); }); };
+    if (p.fresh) toast('締結済みになりました');
+  } else {
+    $('#resend').onclick = function () { if (it.link) shareText(sendMessage(it)); else go('sent', {id: it.id}); };
+    $('#here').onclick = function () { S.inDoc = it.doc; go('sign', {local: 1, id: it.id}); };
+    $('#recv').onclick = function () { go('receive'); };
+  }
+  $('#dup').onclick = function () { S.draft = {id: rid(), t: it.t, f: JSON.parse(JSON.stringify(it.f)), A: JSON.parse(JSON.stringify(it.A || {})), st: 'draft'}; go('edit'); };
+  $('#del').onclick = function () { confirmBox('削除しますか？', '「' + itemTitle(it) + '」をこのスマホから消します。元に戻せません。', '削除する', function () { docs = docs.filter(function (x) { return x.id !== it.id; }); saveDocs(); go('home', {}, true); }, true); };
+};
+
+/* ---- 設定 ---- */
+VIEWS.settings = function () {
+  var c = {name: cfg.name, biz: cfg.biz, addr: cfg.addr, tel: cfg.tel};
+  render(topbar('設定', '', true) + '<main><div class="card"><h3>自分の情報</h3>' + A_FIELDS.map(function (fd) { return fieldHtml(fd, c, 's'); }).join('') + '<button class="btn primary" id="sv">保存</button></div>' +
+    '<div class="card"><h3>いつものサイン</h3>' + (cfg.sig ? '<div class="padwrap" style="padding:6px;text-align:center"><img style="max-width:100%;height:100px;object-fit:contain" src="' + sigImg(cfg.sig, 360, 120) + '"></div><p class="muted">書き直す場合は下に書いて保存。</p>' : '<p class="muted mt0">まだありません。</p>') + padHtml('padS') + '<button class="btn" id="svsig">このサインを保存</button>' + (cfg.sig ? '<button class="btn danger" id="delsig">いつものサインを消す</button>' : '') + '</div>' +
+    '<div class="card"><h3>バックアップ</h3><p class="muted mt0">契約書はこのスマホの中だけに保存されています。機種変更などに備えて、ときどきコピーしてLINEのKeepメモなどに貼っておいてください。</p><button class="btn" id="bk">バックアップをコピー</button><button class="btn" id="rs">バックアップから戻す</button></div>' +
+    '<div class="card"><h3>相手用ページのアドレス</h3><div class="fld"><input type="text" id="base" value="' + esc(cfg.base || DEFAULT_BASE) + '"></div><p class="muted mt0">ふつうは変えなくてOK。</p><button class="btn" id="svbase">保存</button></div>' +
+    '<p class="cred">GCS電子署名ツール デジタルサイン君 ' + VERSION + '<br>製作者 Naohisa Akiyama</p></main>');
+  var main = $('main'); bindFields(main, A_FIELDS, c, 's', null);
+  var pad = bindPad('padS');
+  $('#sv').onclick = function () { Object.assign(cfg, c); saveCfg(); toast('保存しました'); };
+  $('#svsig').onclick = function () { if (pad.isEmpty()) { toast('サインを書いてください'); return; } cfg.sig = pad.get(); saveCfg(); toast('いつものサインを保存しました'); go('settings', {}, true); };
+  if ($('#delsig')) $('#delsig').onclick = function () { confirmBox('いつものサインを消しますか？', '作った契約書のサインは消えません。', '消す', function () { cfg.sig = ''; saveCfg(); go('settings', {}, true); }, true); };
+  $('#bk').onclick = function () { pack({k: 'b', cfg: cfg, docs: docs}).then(function (pk) { copyText('デジタルサイン君バックアップ ' + today() + '\n#b=' + pk); }); };
+  $('#rs').onclick = function () { modal('<h4>バックアップから戻す</h4><div class="fld"><textarea id="bt2" rows="5" placeholder="コピーしておいたバックアップを貼り付け"></textarea></div><button class="btn primary" id="rok">戻す</button><button class="btn" id="rng">やめる</button>', function (b) { $('#rng', b).onclick = closeModal; $('#rok', b).onclick = function () { var m = /#b=([A-Za-z0-9_\-]+)/.exec($('#bt2', b).value); if (!m) { toast('バックアップが見つかりません'); return; } unpack(m[1]).then(function (o) { if (!o || o.k !== 'b') throw Error(); var have = {}; docs.forEach(function (x) { have[x.id] = 1; }); (o.docs || []).forEach(function (x) { if (!have[x.id]) docs.push(x); }); if (!cfg.name && o.cfg) cfg = Object.assign(cfg, o.cfg); saveDocs(); saveCfg(); closeModal(); toast('戻しました'); go('home', {}, true); }).catch(function () { toast('読み込めませんでした'); }); }; }); };
+  $('#svbase').onclick = function () { var v = $('#base').value.trim(); cfg.base = /^https:\/\/.+/.test(v) ? v : ''; saveCfg(); toast('保存しました'); };
+};
+
+function errorView(t, m) { render(topbar('デジタルサイン君', '', false) + '<main><div class="card"><h3>' + esc(t) + '</h3><p>' + esc(m) + '</p></div></main>'); }
+
+/* ---------- 起動 ---------- */
+(function start() {
+  var h = location.hash || '';
+  var pl = findPayload(h);
+  if (pl && !APP) {
+    unpack(pl.v).then(function (o) {
+      if (pl.k === 's') { if (!o || o.k !== 's' || !TPL[o.t]) throw Error('x'); S.inDoc = o; go('sign', {}, true); }
+      else { if (!o || o.k !== 'r') throw Error('x'); S.ret = o; go('final', {}, true); }
+    }).catch(function () { errorView('リンクが読めませんでした', 'リンクが途中で切れている可能性があります。送ってくれた人に、もう一度送ってもらってください。'); });
+    window.addEventListener('hashchange', function () { location.reload(); });
+    return;
+  }
+  go('home', {}, true);
+})();
+</script>
+</body>
+</html>
