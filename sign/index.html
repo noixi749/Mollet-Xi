@@ -132,7 +132,7 @@ hr.sep{border:0;border-top:1px solid #e3e7ed;margin:12px 0}
    契約の中身はリンクの # より後ろにだけ入る（サーバーには送られない）
    ============================================================ */
 var DEFAULTS = {name:'', biz:'車両管理サービスGCS', addr:'', tel:''}; /*APP_DEFAULTS*/
-var VERSION = '1.0';
+var VERSION = '1.1';
 var DEFAULT_BASE = 'https://noixi749.github.io/Mollet-Xi/sign/';
 var APP = !!(window.GCS && typeof window.GCS.shareText !== 'undefined');
 
@@ -213,7 +213,7 @@ function unzip(u8) {
 }
 function pack(o) { var u = new TextEncoder().encode(JSON.stringify(o)); return zip(u).then(function (z) { return z ? '1' + b64u(z) : '0' + b64u(u); }); }
 function unpack(s) { s = decodeURIComponent(String(s).trim()); var t = s[0], u = unb64u(s.slice(1)); var p = t === '1' ? unzip(u) : t === '0' ? Promise.resolve(u) : Promise.reject(Error('format')); return p.then(function (x) { return JSON.parse(new TextDecoder().decode(x)); }); }
-function findPayload(text) { var m = /#([sr])=([A-Za-z0-9_\-%]+)/.exec(String(text || '')); return m ? {k: m[1], v: m[2]} : null; }
+function findPayload(text) { var m = /#([srmq])=([A-Za-z0-9_\-%]+)/.exec(String(text || '')); return m ? {k: m[1], v: m[2]} : null; }
 
 /* ---------- SHA-256（内容の指紋） ---------- */
 function sha256hex(str) {
@@ -678,7 +678,8 @@ function makePages(doc, ret) {
 }
 function latin1(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
 function pdfText(s) { var h = 'FEFF'; for (var i = 0; i < s.length; i++) h += ('000' + s.charCodeAt(i).toString(16)).slice(-4).toUpperCase(); return '<' + h + '>'; }
-function buildPdf(canvases, title) {
+function buildPdf(canvases, title, pw, ph, q) {
+  pw = pw || 595.28; ph = ph || 841.89;
   var parts = [], off = 0, xref = [];
   function add(p) { var b = typeof p === 'string' ? latin1(p) : p; parts.push(b); off += b.length; }
   function obj(n, body) { xref[n] = off; add(n + ' 0 obj\n'); (Array.isArray(body) ? body : [body]).forEach(add); add('\nendobj\n'); }
@@ -690,9 +691,9 @@ function buildPdf(canvases, title) {
   obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>');
   obj(3, '<< /Title ' + pdfText(title) + ' /Producer (GCS Digital Sign-kun ' + VERSION + ') /CreationDate (' + ds + ') >>');
   canvases.forEach(function (c, i) {
-    var p = 4 + 3 * i, du = c.toDataURL('image/jpeg', 0.84), jb = unb64u(du.slice(du.indexOf(',') + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
-    obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
-    var cs = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    var p = 4 + 3 * i, du = c.toDataURL('image/jpeg', q || 0.84), jb = unb64u(du.slice(du.indexOf(',') + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+    obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
+    var cs = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
     obj(p + 1, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
     obj(p + 2, ['<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jb.length + ' >>\nstream\n', jb, '\nendstream']);
   });
@@ -810,13 +811,15 @@ VIEWS.home = function () {
     '<button class="btn primary" id="new">＋ 新しく契約書を作る</button>' +
     '<button class="btn gold" id="recv">相手から返ってきたリンクを取り込む</button>' +
     '<div class="card"><h3>作った契約書</h3>' + (list.length ? '<div class="list">' + list.map(function (it) { return '<button class="it" data-id="' + it.id + '"><div class="grow"><div class="nm">' + esc(itemTitle(it)) + '</div><div class="ds">' + (it.st === 'signed' && it.ret ? '相手：' + esc(it.ret.B.n) + '　' + esc(dtStr(it.ret.at)) : '作成 ' + esc(dtStr(it.up))) + '</div></div>' + statusBadge(it) + '</button>'; }).join('') + '</div>' : '<p class="muted">まだありません。「新しく契約書を作る」から始めます。</p>') + '</div>' +
+    billHomeCard() +
     '<button class="btn" id="cfg">設定（自分の情報・いつものサイン）</button>' +
     (!cfg.name ? '<div class="warn">最初に「設定」で自分の名前・住所を入れておくと、毎回自動で入ります。</div>' : '') +
     '<p class="cred">GCS電子署名ツール デジタルサイン君 ' + VERSION + '<br>製作者 Naohisa Akiyama</p></main>');
   $('#new').onclick = function () { go('pick'); };
   $('#recv').onclick = function () { go('receive'); };
   $('#cfg').onclick = function () { go('settings'); };
-  $$('.it').forEach(function (b) { b.onclick = function () { var it = findDoc(b.getAttribute('data-id')); if (!it) return; if (it.st === 'draft') { S.draft = JSON.parse(JSON.stringify(it)); go('edit'); } else go('detail', {id: it.id}); }; });
+  $$('.it[data-id]').forEach(function (b) { b.onclick = function () { var it = findDoc(b.getAttribute('data-id')); if (!it) return; if (it.st === 'draft') { S.draft = JSON.parse(JSON.stringify(it)); go('edit'); } else go('detail', {id: it.id}); }; });
+  bindBillHome();
 };
 
 VIEWS.pick = function () {
@@ -972,6 +975,7 @@ VIEWS.receive = function () {
   $('#go').onclick = function () {
     var pl = findPayload($('#paste').value);
     if (!pl) { alertBox('リンクが見つかりません', '「#r=」を含む返信リンクを貼り付けてください。'); return; }
+    if (pl.k === 'm' || pl.k === 'q') { alertBox('これは見積書・領収書のリンクです', '契約書の返信リンクを貼り付けてください。'); return; }
     if (pl.k === 's') { alertBox('これは送った方のリンクです', '相手がサインした後に届く「返信リンク」を貼り付けてください。'); return; }
     unpack(pl.v).then(function (ret) {
       if (!ret || ret.k !== 'r' || !ret.d || !TPL[ret.d.t]) throw Error('x');
@@ -1015,19 +1019,363 @@ VIEWS.settings = function () {
   render(topbar('設定', '', true) + '<main><div class="card"><h3>自分の情報</h3>' + A_FIELDS.map(function (fd) { return fieldHtml(fd, c, 's'); }).join('') + '<button class="btn primary" id="sv">保存</button></div>' +
     '<div class="card"><h3>いつものサイン</h3>' + (cfg.sig ? '<div class="padwrap" style="padding:6px;text-align:center"><img style="max-width:100%;height:100px;object-fit:contain" src="' + sigImg(cfg.sig, 360, 120) + '"></div><p class="muted">書き直す場合は下に書いて保存。</p>' : '<p class="muted mt0">まだありません。</p>') + padHtml('padS') + '<button class="btn" id="svsig">このサインを保存</button>' + (cfg.sig ? '<button class="btn danger" id="delsig">いつものサインを消す</button>' : '') + '</div>' +
     '<div class="card"><h3>バックアップ</h3><p class="muted mt0">契約書はこのスマホの中だけに保存されています。機種変更などに備えて、ときどきコピーしてLINEのKeepメモなどに貼っておいてください。</p><button class="btn" id="bk">バックアップをコピー</button><button class="btn" id="rs">バックアップから戻す</button></div>' +
+    feeCardHtml() +
     '<div class="card"><h3>相手用ページのアドレス</h3><div class="fld"><input type="text" id="base" value="' + esc(cfg.base || DEFAULT_BASE) + '"></div><p class="muted mt0">ふつうは変えなくてOK。</p><button class="btn" id="svbase">保存</button></div>' +
     '<p class="cred">GCS電子署名ツール デジタルサイン君 ' + VERSION + '<br>製作者 Naohisa Akiyama</p></main>');
-  var main = $('main'); bindFields(main, A_FIELDS, c, 's', null);
+  var main = $('main'); bindFields(main, A_FIELDS, c, 's', null); bindFeeCard(main);
   var pad = bindPad('padS');
   $('#sv').onclick = function () { Object.assign(cfg, c); saveCfg(); toast('保存しました'); };
   $('#svsig').onclick = function () { if (pad.isEmpty()) { toast('サインを書いてください'); return; } cfg.sig = pad.get(); saveCfg(); toast('いつものサインを保存しました'); go('settings', {}, true); };
   if ($('#delsig')) $('#delsig').onclick = function () { confirmBox('いつものサインを消しますか？', '作った契約書のサインは消えません。', '消す', function () { cfg.sig = ''; saveCfg(); go('settings', {}, true); }, true); };
-  $('#bk').onclick = function () { pack({k: 'b', cfg: cfg, docs: docs}).then(function (pk) { copyText('デジタルサイン君バックアップ ' + today() + '\n#b=' + pk); }); };
-  $('#rs').onclick = function () { modal('<h4>バックアップから戻す</h4><div class="fld"><textarea id="bt2" rows="5" placeholder="コピーしておいたバックアップを貼り付け"></textarea></div><button class="btn primary" id="rok">戻す</button><button class="btn" id="rng">やめる</button>', function (b) { $('#rng', b).onclick = closeModal; $('#rok', b).onclick = function () { var m = /#b=([A-Za-z0-9_\-]+)/.exec($('#bt2', b).value); if (!m) { toast('バックアップが見つかりません'); return; } unpack(m[1]).then(function (o) { if (!o || o.k !== 'b') throw Error(); var have = {}; docs.forEach(function (x) { have[x.id] = 1; }); (o.docs || []).forEach(function (x) { if (!have[x.id]) docs.push(x); }); if (!cfg.name && o.cfg) cfg = Object.assign(cfg, o.cfg); saveDocs(); saveCfg(); closeModal(); toast('戻しました'); go('home', {}, true); }).catch(function () { toast('読み込めませんでした'); }); }; }); };
+  $('#bk').onclick = function () { pack({k: 'b', cfg: cfg, docs: docs, bills: bills}).then(function (pk) { copyText('デジタルサイン君バックアップ ' + today() + '\n#b=' + pk); }); };
+  $('#rs').onclick = function () { modal('<h4>バックアップから戻す</h4><div class="fld"><textarea id="bt2" rows="5" placeholder="コピーしておいたバックアップを貼り付け"></textarea></div><button class="btn primary" id="rok">戻す</button><button class="btn" id="rng">やめる</button>', function (b) { $('#rng', b).onclick = closeModal; $('#rok', b).onclick = function () { var m = /#b=([A-Za-z0-9_\-]+)/.exec($('#bt2', b).value); if (!m) { toast('バックアップが見つかりません'); return; } unpack(m[1]).then(function (o) { if (!o || o.k !== 'b') throw Error(); var have = {}; docs.forEach(function (x) { have[x.id] = 1; }); (o.docs || []).forEach(function (x) { if (!have[x.id]) docs.push(x); }); var hb = {}; bills.forEach(function (x) { hb[x.id] = 1; }); (o.bills || []).forEach(function (x) { if (!hb[x.id]) bills.push(x); }); saveBills(); if (!cfg.name && o.cfg) cfg = Object.assign(cfg, o.cfg); saveDocs(); saveCfg(); closeModal(); toast('戻しました'); go('home', {}, true); }).catch(function () { toast('読み込めませんでした'); }); }; }); };
   $('#svbase').onclick = function () { var v = $('#base').value.trim(); cfg.base = /^https:\/\/.+/.test(v) ? v : ''; saveCfg(); toast('保存しました'); };
 };
 
 function errorView(t, m) { render(topbar('デジタルサイン君', '', false) + '<main><div class="card"><h3>' + esc(t) + '</h3><p>' + esc(m) + '</p></div></main>'); }
+
+/* ============================================================
+   車検の見積書・領収書（車両管理サービスGCSの固定フォーマット）
+   見積書：A4（gcs_mitsumori.py と同じ座標）／領収書：A5横（タフトの領収書と同じ座標）
+   ============================================================ */
+var FEES0 = {
+  rev: '2026年11月1日改定後',
+  jk24: 18660, jk25: 19170, jc24: 18560, jc25: 19070,
+  kk: 2500, ks: 2500, kn: 2600,
+  wk_eco: 5000, wk_u13: 6600, wk_a13: 8200, wk_a18: 8800,
+  wc_eco: 5000, wc_u13: 8200, wc_a13: 11400, wc_a18: 12600
+};
+var FEE_FIELDS = [
+  {k: 'rev', l: '自賠責の料率（備考に書く言葉）', t: 'text'},
+  {k: 'jc24', l: '自賠責 普通・小型 24か月', t: 'yen'}, {k: 'jc25', l: '自賠責 普通・小型 25か月', t: 'yen'},
+  {k: 'jk24', l: '自賠責 軽 24か月', t: 'yen'}, {k: 'jk25', l: '自賠責 軽 25か月', t: 'yen'},
+  {k: 'kn', l: '検査手数料 普通（持込）', t: 'yen'}, {k: 'ks', l: '検査手数料 小型（持込）', t: 'yen'}, {k: 'kk', l: '検査手数料 軽（持込）', t: 'yen'},
+  {k: 'wc_u13', l: '重量税 普通・小型 0.5tごと（13年未満）', t: 'yen'}, {k: 'wc_a13', l: '重量税 普通・小型 0.5tごと（13年経過）', t: 'yen'},
+  {k: 'wc_a18', l: '重量税 普通・小型 0.5tごと（18年経過）', t: 'yen'}, {k: 'wc_eco', l: '重量税 普通・小型 0.5tごと（本則税率）', t: 'yen'},
+  {k: 'wk_u13', l: '重量税 軽（13年未満）', t: 'yen'}, {k: 'wk_a13', l: '重量税 軽（13年経過）', t: 'yen'},
+  {k: 'wk_a18', l: '重量税 軽（18年経過）', t: 'yen'}, {k: 'wk_eco', l: '重量税 軽（本則税率）', t: 'yen'}
+];
+function fees() { return Object.assign({}, FEES0, cfg.fees || {}); }
+var C_NAVY = '#1f2a3b', C_TOT = '#e6eaf0', C_SEC = '#f3f5f8', C_GRID = '#b9c1cc', C_NOTE = '#5b6574';
+var DOCFONT = '"IPAGothic","IPAexGothic","Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif';
+var A4W = 595.2756, A4H = 841.8898, A5W = 595.2756, A5H = 419.5276;
+var bills = load('bills', []);
+function saveBills() { if (!save('bills', bills)) toast('保存できませんでした（容量不足の可能性）'); }
+function findBill(id) { for (var i = 0; i < bills.length; i++) if (bills[i].id === id) return bills[i]; return null; }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function sei(s) { var d = parseYmd(s); return d ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日' : ''; }
+function addMonthsYmd(s, k) { var d = parseYmd(s); if (!d) return ''; var r = addMonths(d.getFullYear(), d.getMonth() + 1, k); return r[0] + '-' + pad2(r[1]) + '-' + pad2(Math.min(d.getDate(), lastDay(r[0], r[1]))); }
+function nextNo(date, except) { var d = String(date || today()).replace(/-/g, ''), used = {}; bills.forEach(function (b) { if (b.id !== except && b.no) used[b.no] = 1; }); for (var n = 1; n < 100; n++) { var no = 'GCS-' + d + '-' + pad2(n); if (!used[no]) return no; } return 'GCS-' + d + '-99'; }
+
+/* ---- 見積書のデータと計算 ---- */
+function newEst() { var d = today(); return {id: rid(), kind: 'est', no: nextNo(d), noAuto: true, date: d, to: '', maker: '', car: '', model: '', cls: 'small', weight: '', age: 'u13', eco: 'no', months: '24', jbStart: '', ov: {w: '', j: '', k: ''},
+  agency: [{name: '車検代行手数料', note: '', amount: 15000}, {name: '予備検査', note: 'テスター・光軸調整', amount: 5000}],
+  subject: '', subjAuto: true, validity: '発行日より30日間', remarks: '', remAuto: true, sudooshi: 'no', biz: cfg.biz || '車両管理サービスGCS'}; }
+function wtUnits(b) { return Math.max(1, Math.ceil(num(b.weight) / 500)); }
+function tonStr(u) { return (u / 2) + 't'; }
+function legalCalc(b) {
+  var F = fees(), kei = b.cls === 'kei', key = b.eco === 'yes' ? 'eco' : (b.age || 'u13'), u = wtUnits(b);
+  var w = kei ? F['wk_' + key] : F['wc_' + key] * u;
+  var wn = '2年・' + (kei ? '軽自動車' : tonStr(u) + '以下') + (b.eco === 'yes' ? '・本則税率' : b.age === 'a13' ? '・13年経過' : b.age === 'a18' ? '・18年経過' : kei ? '' : '・13年未満');
+  var j = F[(kei ? 'jk' : 'jc') + (b.months === '25' ? '25' : '24')];
+  return [{k: 'w', name: '自動車重量税', note: wn, amount: w}, {k: 'j', name: '自賠責保険料', note: b.months + 'か月' + (b.jbStart ? '・' + sei(b.jbStart) + '始期' : ''), amount: j},
+          {k: 'k', name: '検査手数料', note: '持込検査・印紙代', amount: F[kei ? 'kk' : b.cls === 'normal' ? 'kn' : 'ks']}];
+}
+function legalLines(b) { return legalCalc(b).map(function (l) { var o = b.ov && b.ov[l.k]; if (o !== '' && o != null) { l.amount = num(o); l.manual = true; } return l; }); }
+function sumOf(a) { return a.reduce(function (s, l) { return s + (+l.amount || 0); }, 0); }
+function estTotals(b) { var lg = sumOf(legalLines(b)), ag = sumOf(b.agency || []); return {legal: lg, agency: ag, total: lg + ag}; }
+function autoSubject(b) { return ([b.maker, b.car].filter(Boolean).join(' ') || '　') + (b.model ? '（' + b.model + '）' : '') + ' 継続車検（持込検査）代行'; }
+function estSubject(b) { return b.subjAuto ? autoSubject(b) : b.subject; }
+function autoRemarks(b) {
+  var F = fees(), r = [];
+  if (b.jbStart) { r.push('自賠責保険料は、保険期間' + sei(b.jbStart) + '〜' + sei(addMonthsYmd(b.jbStart, +b.months)) + '（' + b.months + 'か月）、'); r.push('　' + F.rev + 'の保険料で計上しています。'); }
+  else r.push('自賠責保険料は、' + F.rev + 'の保険料（' + b.months + 'か月）で計上しています。');
+  r.push('重量税はエコカー減税の適用状況・登録からの経過年数により変わる場合があります。');
+  r.push('検査の結果、整備・部品交換が必要な場合は別途お見積りいたします。');
+  r.push(b.cls === 'kei' ? '軽自動車税の納付がお済みであることが必要です。' : '自動車税（種別割）の納付がお済みであることが必要です。');
+  r.push('法定費用は実費として、車検当日までにお預かりいたします。');
+  if (b.sudooshi === 'yes') { r.push('車検素通しプランのため、12か月・24か月点検などの定期点検整備は含みません。'); r.push('　安心のため、点検は別途ディーラー等で受けられることをおすすめします。'); }
+  return r.join('\n');
+}
+function estRemarks(b) { return b.remAuto ? autoRemarks(b) : b.remarks; }
+
+/* ---- 領収書のデータ ---- */
+function newRcp(e) {
+  var d = today(), r = {id: rid(), kind: 'rcp', fromEst: '', no: nextNo(d), noAuto: true, date: d, to: '', maker: '', car: '', model: '', tadashi: '', tdAuto: true, legal: '', agency: '', agLabel: '代行費用', rep: 'print', repName: cfg.name || '', staff: '', sig: '', biz: cfg.biz || '車両管理サービスGCS'};
+  if (e) { var t = estTotals(e); Object.assign(r, {fromEst: e.id, no: e.no, noAuto: false, to: e.to, maker: e.maker, car: e.car, model: e.model, legal: t.legal, agency: t.agency, agLabel: (e.agency || []).some(function (l) { return +l.amount < 0; }) ? '代行費用（割引後）' : '代行費用', biz: e.biz || r.biz}); }
+  return r;
+}
+function autoTadashi(r) { var n = [r.maker, r.car].filter(Boolean).join(' '); return (n ? n + ' ' : '') + '継続車検（持込検査）代行費用として'; }
+function rcpTadashi(r) { return r.tdAuto ? autoTadashi(r) : r.tadashi; }
+function rcpTotal(r) { return num(r.legal) + num(r.agency); }
+function billTotal(b) { return b.kind === 'est' ? estTotals(b).total : rcpTotal(b); }
+function billTitle(b) { var n = [b.maker, b.car].filter(Boolean).join(' '); return (b.kind === 'est' ? '見積書 ' : '領収書 ') + (n || (b.kind === 'rcp' ? rcpTadashi(b) : '')); }
+function billFile(b, ext) { return (b.kind === 'est' ? 'mitsumori_' : 'ryoshu_') + b.no + '.' + ext; }
+function billDocTitle(b) { var n = [b.maker, b.car].filter(Boolean).join(' '); return (b.kind === 'est' ? '御見積書 ' : '領収書 ') + n + ' 継続車検代行'; }
+
+/* ---- 紙に描く（PDFの座標：左下が原点・単位pt） ---- */
+function docCanvas(wPt, hPt, s) {
+  var c = document.createElement('canvas'); c.width = Math.round(wPt * s); c.height = Math.round(hPt * s);
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  var P = {c: c, x: x, s: s, H: hPt};
+  P.font = function (size) { x.font = '400 ' + (size * s) + 'px ' + DOCFONT; };
+  P.text = function (px, py, str, size, color, align) { P.font(size); x.fillStyle = color || C_NAVY; x.textAlign = align === 'r' ? 'right' : align === 'c' ? 'center' : 'left'; x.textBaseline = 'alphabetic'; x.fillText(String(str), px * s, (hPt - py) * s); x.textAlign = 'left'; };
+  P.width = function (str, size) { P.font(size); return x.measureText(String(str)).width / s; };
+  P.line = function (x0, y0, x1, y1, color, lw, dash) { x.beginPath(); x.strokeStyle = color; x.lineWidth = lw * s; x.setLineDash(dash ? dash.map(function (v) { return v * s; }) : []); x.moveTo(x0 * s, (hPt - y0) * s); x.lineTo(x1 * s, (hPt - y1) * s); x.stroke(); x.setLineDash([]); };
+  P.rect = function (rx, ry, w, h, fill, stroke, lw, dash) { var X = rx * s, Y = (hPt - ry - h) * s; if (fill) { x.fillStyle = fill; x.fillRect(X, Y, w * s, h * s); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = (lw || 1) * s; x.setLineDash(dash ? dash.map(function (v) { return v * s; }) : []); x.strokeRect(X, Y, w * s, h * s); x.setLineDash([]); } };
+  return P;
+}
+function remarkLines(P, text) {
+  var out = [], maxW = 541 - 65;
+  String(text || '').split('\n').forEach(function (raw) { if (!raw.trim()) return; var s = raw.charAt(0) === '　' ? raw : '・' + raw, line = '';
+    Array.from(s).forEach(function (ch) { if (line && P.width(line + ch, 8.5) > maxW) { out.push(line); line = '　' + ch; } else line += ch; }); if (line) out.push(line); });
+  return out;
+}
+function estLayout(b) { var rows = 2 + legalLines(b).length + (b.agency || []).length + 2, th = 24.3 * (rows + 1) + 28.5, bottom = A4H - 285 - th; return {bottom: bottom}; }
+function drawEstimate(b, s) {
+  var P = docCanvas(A4W, A4H, s || 2.5), W = A4W, H = A4H, L = 57, R = 541, CN = 90.5, CK = 364, CA = 450, RH = 24.3, GH = 28.5, N = C_NAVY;
+  P.text(W / 2, H - 85, '御 見 積 書', 23, N, 'c'); P.line(191, H - 95, 406, H - 95, N, 1);
+  if (b.to) P.text(141, H - 131, b.to, 12.5, N, 'c');
+  P.text(240, H - 131, '様', 12.5, N, 'c'); P.line(L, H - 137, 285, H - 137, N, 0.8);
+  P.text(R, H - 124, '見積番号：' + b.no, 8.5, N, 'r'); P.text(R, H - 140, '発行日：' + sei(b.date), 8.5, N, 'r');
+  P.text(R, H - 170, b.biz || '車両管理サービスGCS', 12.5, N, 'r'); P.line(364, H - 177, R, H - 177, C_GRID, 0.8);
+  P.text(L, H - 161, '下記のとおり御見積申し上げます。', 9); P.text(L, H - 185, '件　　名：' + estSubject(b), 9); P.text(L, H - 203, '有効期限：' + (b.validity || '発行日より30日間'), 9);
+  var secs = [{t: '法定費用（実費・立替）', sl: '法定費用 小計', tax: '非課税', items: legalLines(b)}, {t: '代行費用', sl: '代行費用 小計', tax: '税込', items: b.agency || []}];
+  var rows = [], no = 0, total = 0;
+  secs.forEach(function (sec) { rows.push(['section', sec.t]); var sub = 0; sec.items.forEach(function (it) { no++; sub += +it.amount || 0; rows.push(['item', {no: no, name: it.name, note: it.note, tax: sec.tax, amount: +it.amount || 0}]); }); total += sub; rows.push(['sub', [sec.sl, sub]]); });
+  var boxY = H - 216 - 41; P.rect(L, boxY, 313, 41, C_TOT, N, 1); P.text(71, boxY + 16, '御見積金額', 10); P.text(355, boxY + 14, '¥' + yen(total) + ' -', 17, N, 'r');
+  var top = H - 285, th = RH * (rows.length + 1) + GH, bottom = top - th;
+  P.rect(L, top - RH, R - L, RH, N); var by = top - RH / 2 - 3.21;
+  P.text((L + CN) / 2, by, 'No.', 9, '#fff', 'c'); P.text(99.5, by, '項　目', 9, '#fff'); P.text((CK + CA) / 2, by, '区分', 9, '#fff', 'c'); P.text(532, by, '金額（円）', 9, '#fff', 'r');
+  var y = top - RH;
+  rows.forEach(function (r) {
+    var y0 = y - RH; if (r[0] === 'section') P.rect(L, y0, R - L, RH, C_SEC);
+    P.line(L, y0, R, y0, C_GRID, 0.6); [CN, CK, CA].forEach(function (x) { P.line(x, y, x, y0, C_GRID, 0.6); });
+    var bl = y0 + RH / 2 - 3.21;
+    if (r[0] === 'section') P.text(99.5, bl, '■ ' + r[1], 9);
+    else if (r[0] === 'item') { var p = r[1]; P.text((L + CN) / 2, bl, String(p.no), 9, N, 'c'); P.text(99.5, bl, p.name, 9); if (p.note) P.text(99.5 + P.width(p.name, 9) + 5, bl + 0.3, '（' + p.note + '）', 6.5, C_NOTE); P.text((CK + CA) / 2, bl, p.tax, 8, N, 'c'); P.text(532, bl, yen(p.amount), 9, N, 'r'); }
+    else { P.text((CK + CA) / 2, bl, r[1][0], 8.5, N, 'c'); P.text(532, bl, yen(r[1][1]), 9, N, 'r'); }
+    y = y0;
+  });
+  P.rect(L, bottom, R - L, GH, C_TOT); P.text(440, bottom + 10.44, '合　計', 10.5, N, 'r'); P.text(532, bottom + 10.44, yen(total), 11.5, N, 'r');
+  P.rect(L, bottom, R - L, th, null, N, 1);
+  var ry = bottom - 31.01; P.text(L, ry, '備　考', 9.5); ry -= 21;
+  remarkLines(P, estRemarks(b)).forEach(function (ln) { P.text(65, ry, ln, 8.5); ry -= 16; });
+  P.overflow = ry + 16 < 30;
+  return P;
+}
+function drawSigFit(ctx, enc, X, Y, Wd, Ht) {
+  var st = decSig(enc); if (!st.length) return; var bd = sigBounds(st), pad = 14, bw = Math.max(60, bd[2] - bd[0] + pad * 2), bh = Math.max(40, bd[3] - bd[1] + pad * 2), k = Math.min(Wd / bw, Ht / bh);
+  var sh = st.map(function (s) { var o = []; for (var i = 0; i < s.length; i += 2) o.push((s[i] - bd[0] + pad) * SIG_W / bw, (s[i + 1] - bd[1] + pad) * SIG_H / bh); return o; });
+  drawStrokes(ctx, sh, X + (Wd - bw * k) / 2, Y + (Ht - bh * k) / 2, bw * k, bh * k, '#14213d', 7 * Math.max(bw / SIG_W, bh / SIG_H) * 1.1);
+}
+function drawReceipt(r, s) {
+  var W = A5W, H = A5H, P = docCanvas(W, H, s || 2.5), L = 40, R = W - 40, N = C_NAVY, Y = function (t) { return H - t; };
+  P.rect(22, 22, W - 44, H - 44, null, N, 1.2); P.rect(26, 26, W - 52, H - 52, null, C_GRID, 0.5);
+  P.text(W / 2, Y(62), '領 収 書', 22, N, 'c'); P.line(W / 2 - 85, Y(71), W / 2 + 85, Y(71), N, 1);
+  P.text(R, Y(52), 'No. ' + r.no, 8.5, N, 'r'); P.text(R, Y(66), '発行日：' + sei(r.date), 8.5, N, 'r');
+  if (r.to) P.text(165, Y(108), r.to, 12.5, N, 'c');
+  P.text(300, Y(108), '様', 12.5, N, 'r'); P.line(L, Y(113), 300, Y(113), N, 0.8);
+  var total = rcpTotal(r);
+  P.rect(L, Y(170), 340, 42, C_TOT, N, 1); P.text(L + 14, Y(154), '金　額', 10); P.text(L + 326, Y(156), '¥' + yen(total) + ' -', 20, N, 'r');
+  P.text(L, Y(192), '但し　' + rcpTadashi(r), 9.5); P.text(L, Y(210), '上記正に領収いたしました。', 9.5);
+  var tt = 232, rh = 18, cols = [L, L + 120, L + 165, L + 235];
+  P.rect(L, Y(tt + rh), cols[3] - L, rh, N);
+  P.text(L + 7, Y(tt + 12.3), '内　訳', 8, '#fff'); P.text((cols[1] + cols[2]) / 2, Y(tt + 12.3), '区分', 8, '#fff', 'c'); P.text(cols[3] - 7, Y(tt + 12.3), '金額（円）', 8, '#fff', 'r');
+  var rows = [['法定費用（実費・立替）', '非課税', yen(num(r.legal))], [r.agLabel || '代行費用', '税込', yen(num(r.agency))], ['合　計', '', yen(total)]], cur = tt + rh;
+  rows.forEach(function (row, i) { if (i === 2) P.rect(L, Y(cur + rh), cols[3] - L, rh, C_TOT); P.text(L + 7, Y(cur + 12.5), row[0], 8.5); P.text((cols[1] + cols[2]) / 2, Y(cur + 12.5), row[1], 8, N, 'c'); P.text(cols[3] - 7, Y(cur + 12.5), row[2], 8.5, N, 'r'); P.line(L, Y(cur + rh), cols[3], Y(cur + rh), C_GRID, 0.5); cur += rh; });
+  [cols[1], cols[2]].forEach(function (x) { P.line(x, Y(tt + rh), x, Y(cur), C_GRID, 0.5); });
+  P.rect(L, Y(cur), cols[3] - L, cur - tt, null, N, 0.9);
+  var ix = 340; P.text(ix, Y(250), r.biz || '車両管理サービスGCS', 12.5);
+  P.text(ix, Y(282), '代表者', 8.5, C_NOTE); P.line(ix + 42, Y(285), R, Y(285), C_GRID, 0.6);
+  P.text(ix, Y(310), '担　当', 8.5, C_NOTE); P.line(ix + 42, Y(313), R, Y(313), C_GRID, 0.6);
+  if (r.rep === 'print' && r.repName) P.text(ix + 50, Y(282), r.repName, 10.5);
+  if (r.rep === 'sign' && r.sig) drawSigFit(P.x, r.sig, (ix + 44) * P.s, Y(306) * P.s, (R - ix - 46) * P.s, 24 * P.s);
+  if (r.staff) P.text(ix + 50, Y(310), r.staff, 10.5);
+  P.rect(R - 40, Y(370), 40, 40, null, C_GRID, 0.6, [2, 2]); P.text(R - 20, Y(353), '印', 9, C_GRID, 'c');
+  return P;
+}
+function billCanvas(b, s) { return b.kind === 'est' ? drawEstimate(b, s).c : drawReceipt(b, s).c; }
+function deliverFile(bytes, name, mime, share) {
+  if (APP && window.GCS.saveFile) { try { window.GCS.saveFile(name, mime, b64(bytes)); toast('保存する場所を選んでください'); } catch (e) { alertBox('保存できませんでした', String(e)); } return; }
+  var file = null; try { file = new File([bytes], name, {type: mime}); } catch (e) {}
+  if (share && file && navigator.canShare && navigator.canShare({files: [file]})) { navigator.share({files: [file], title: name}).catch(function () {}); return; }
+  var url = URL.createObjectURL(file || new Blob([bytes], {type: mime})), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 8000); toast('保存しました（ダウンロード）');
+}
+function saveBillPdf(b, share) { busy(true); setTimeout(function () { try { var c = billCanvas(b, 2.5), bytes = buildPdf([c], billDocTitle(b), b.kind === 'est' ? 595.28 : 595.28, b.kind === 'est' ? 841.89 : 419.53, 0.92); busy(false); deliverFile(bytes, billFile(b, 'pdf'), 'application/pdf', share); } catch (e) { busy(false); alertBox('PDFを作れませんでした', String(e && e.message || e)); } }, 30); }
+function saveBillPng(b, share) { busy(true); setTimeout(function () { try { var du = billCanvas(b, 2.5).toDataURL('image/png'); busy(false); deliverFile(unb64u(du.slice(du.indexOf(',') + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')), billFile(b, 'png'), 'image/png', share); } catch (e) { busy(false); alertBox('画像を作れませんでした', String(e && e.message || e)); } }, 30); }
+function keepBill(b) { b.up = new Date().toISOString(); var i = bills.findIndex(function (x) { return x.id === b.id; }); if (i >= 0) bills[i] = clone(b); else bills.push(clone(b)); saveBills(); }
+function billMessage(b, link) { var s = b.kind === 'est' ? estSubject(b) : rcpTadashi(b).replace(/として$/, ''); return '【' + (b.kind === 'est' ? '御見積書' : '領収書') + '】\n' + (b.biz || '車両管理サービスGCS') + 'です。' + (b.to ? b.to + '様\n' : '\n') + s + 'の' + (b.kind === 'est' ? '御見積書' : '領収書') + 'をお送りします。\n下のリンクで見られます（PDF・画像で保存できます）。\n' + link; }
+
+/* ---- ホームの欄 ---- */
+function billHomeCard() {
+  var list = bills.slice().sort(function (a, b) { return (b.up || '').localeCompare(a.up || ''); });
+  return '<div class="card"><h3>車検の見積書・領収書</h3><div class="row2"><button class="btn primary" id="newEst">見積書を作る</button><button class="btn" id="newRcp">領収書を作る</button></div>' +
+    (list.length ? '<div class="list">' + list.map(function (b) { return '<button class="it" data-bill="' + b.id + '"><div class="grow"><div class="nm">' + esc(billTitle(b)) + '</div><div class="ds">' + esc(b.no) + '　' + esc(sei(b.date)) + (b.to ? '　' + esc(b.to) + '様' : '') + '</div></div><div style="text-align:right"><span class="badge ' + (b.kind === 'est' ? 'b-sent' : 'b-signed') + '">' + (b.kind === 'est' ? '見積' : '領収') + '</span><div class="ds">' + yen(billTotal(b)) + '円</div></div></button>'; }).join('') + '</div>' : '<p class="muted">GCSの決まった形式（見積書A4・領収書A5横）で作ります。</p>') + '</div>';
+}
+function bindBillHome() {
+  $('#newEst').onclick = function () { S.bill = newEst(); go('estedit'); };
+  $('#newRcp').onclick = function () { S.bill = newRcp(); go('rcpedit'); };
+  $$('.it[data-bill]').forEach(function (btn) { btn.onclick = function () { var b = findBill(btn.getAttribute('data-bill')); if (!b) return; S.bill = clone(b); go('billview', {id: b.id}); }; });
+}
+
+/* ---- 見積書を作る画面 ---- */
+var EST_FIELDS = [
+  {k: 'to', l: '宛名（お客様の名前・任意）', t: 'text', ph: '例：山田 太郎'},
+  {k: 'maker', l: 'メーカー', t: 'text', ph: '例：トヨタ'},
+  {k: 'car', l: '車名', t: 'text', req: 1, ph: '例：パッソ'},
+  {k: 'model', l: '型式（任意）', t: 'text', ph: '例：M700A'},
+  {k: 'cls', l: '車の区分', t: 'radio', o: [['kei', '軽'], ['small', '小型（5ナンバー）'], ['normal', '普通（3ナンバー）']]},
+  {k: 'weight', l: '車両重量（車検証）', t: 'num', u: 'kg', req: 1, when: function (b) { return b.cls !== 'kei'; }, hint: function (b) { return num(b.weight) > 0 ? '重量税は「' + tonStr(wtUnits(b)) + '以下」で計算' : ''; }},
+  {k: 'eco', l: 'エコカー（重量税が本則税率）', t: 'radio', o: [['no', 'ちがう・わからない'], ['yes', '本則税率の車']]},
+  {k: 'age', l: '初度登録からの年数', t: 'radio', o: [['u13', '13年未満'], ['a13', '13年経過'], ['a18', '18年経過']], when: function (b) { return b.eco !== 'yes'; }, hint: function () { return '迷ったら国交省の「次回自動車重量税額照会サービス」で、車台番号から次の重量税を調べられます。'; }},
+  {k: 'months', l: '自賠責の期間', t: 'radio', o: [['24', '24か月'], ['25', '25か月']]},
+  {k: 'jbStart', l: '自賠責の始期（任意・今の車検の満了日）', t: 'date', hint: function (b) { return b.jbStart ? (b.jbStart < '2026-11-01' ? '2026年10月31日以前に始まる自賠責は改定前の保険料です。金額を直してください。' : '保険期間 ' + sei(b.jbStart) + '〜' + sei(addMonthsYmd(b.jbStart, +b.months)) + '（備考に載ります）') : '入れると備考に保険期間が載ります'; }}
+];
+var EST_DOC_FIELDS = [
+  {k: 'date', l: '発行日', t: 'date', req: 1},
+  {k: 'validity', l: '有効期限', t: 'text'},
+  {k: 'sudooshi', l: '素通しプランの注意（点検整備は含まない）を備考に入れる', t: 'radio', o: [['no', '入れない'], ['yes', '入れる']]}
+];
+VIEWS.estedit = function () {
+  var b = S.bill; if (!b || b.kind !== 'est') return go('home', {}, true);
+  render(topbar('車検の見積書', b.no, true) + '<main>' +
+    '<div class="card"><h3><span class="no">1</span>お客様と車</h3>' + EST_FIELDS.map(function (fd) { return fieldHtml(fd, b, 'e'); }).join('') + '</div>' +
+    '<div class="card"><h3><span class="no">2</span>法定費用（実費・立替）</h3><div id="legal"></div><p class="muted mt0">自動で入ります。違うときは金額を直せます（「自動」で元に戻る）。</p></div>' +
+    '<div class="card"><h3><span class="no">3</span>代行費用</h3><div id="agency"></div><div class="row2"><button class="btn small" id="addLine">＋ 行を足す</button><button class="btn small" id="addDisc">＋ 割引を足す</button></div>' +
+    '<hr class="sep"><div class="fld"><label for="target">合計をぴったりの金額にする（割引で調整）</label><div class="unit"><input type="text" id="target" inputmode="numeric" placeholder="例：35000"><span>円</span><button class="btn small" id="doTarget">そうする</button></div></div></div>' +
+    '<div class="card"><h3><span class="no">4</span>書類の情報</h3>' +
+    '<div class="fld"><label for="e_no">見積番号</label><input type="text" id="e_no" value="' + esc(b.no) + '"></div>' +
+    EST_DOC_FIELDS.map(function (fd) { return fieldHtml(fd, b, 'd'); }).join('') +
+    '<div class="fld"><label for="e_subj">件名</label><input type="text" id="e_subj"><div class="hint"><button class="btn small" id="subjAuto">自動の件名に戻す</button></div></div>' +
+    '<div class="fld"><label for="e_rem">備考（1行ずつ。頭に全角スペースで前の行の続き）</label><textarea id="e_rem" rows="7"></textarea><div class="hint"><button class="btn small" id="remAuto">自動の備考に戻す</button></div></div></div>' +
+    '<div class="card"><h3>御見積金額</h3><div class="sum" id="esum"></div><div id="ewarn"></div></div>' +
+    '<button class="btn primary" id="show">見積書を見る（保存・送る）</button><button class="btn" id="keep">保存して戻る</button></main>');
+  var main = $('main');
+  function legalHtml() { return legalLines(b).map(function (l) { return '<div class="fld" data-lk="' + l.k + '"><label>' + esc(l.name) + ' <span class="muted" id="ln_' + l.k + '">（' + esc(l.note) + '）</span></label><div class="unit"><input type="text" inputmode="numeric" id="lg_' + l.k + '" value="' + yen(l.amount) + '"><span>円</span><button class="btn small" data-auto="' + l.k + '">自動</button></div></div>'; }).join(''); }
+  $('#legal').innerHTML = legalHtml();
+  $$('#legal [data-lk]').forEach(function (w) { var k = w.getAttribute('data-lk'), inp = $('#lg_' + k, w);
+    inp.addEventListener('input', function () { b.ov[k] = inp.value.trim() === '' ? '' : num(inp.value); upd(); });
+    inp.addEventListener('blur', function () { if (inp.value.trim() !== '') inp.value = yen(num(inp.value)); });
+    $('[data-auto]', w).onclick = function () { b.ov[k] = ''; upd(true); }; });
+  function agencyHtml() { return (b.agency || []).map(function (l, i) { var disc = +l.amount < 0 || l.disc; return '<div class="fld" data-ai="' + i + '" style="border:1.5px solid var(--line);border-radius:12px;padding:10px">' +
+    '<div class="row2"><input type="text" class="an" value="' + esc(l.name) + '" placeholder="' + (disc ? '例：ことね親族割引' : '項目') + '"><input type="text" class="ano" value="' + esc(l.note || '') + '" placeholder="補足（任意）"></div>' +
+    '<div class="unit" style="margin-top:6px">' + (disc ? '<span style="color:var(--ng)">割引 −</span>' : '') + '<input type="text" class="aa" inputmode="numeric" value="' + (l.amount === '' ? '' : yen(Math.abs(+l.amount || 0))) + '"><span>円</span><button class="btn small danger" data-del="' + i + '">削除</button></div></div>'; }).join(''); }
+  function renderAgency() {
+    $('#agency').innerHTML = agencyHtml();
+    $$('#agency [data-ai]').forEach(function (w) { var i = +w.getAttribute('data-ai'), l = b.agency[i];
+      $('.an', w).addEventListener('input', function (e) { l.name = e.target.value; upd(); });
+      $('.ano', w).addEventListener('input', function (e) { l.note = e.target.value; upd(); });
+      var a = $('.aa', w); a.addEventListener('input', function () { var v = num(a.value); l.amount = (l.disc || +l.amount < 0) ? -v : v; if (l.disc || l.amount < 0) l.disc = true; upd(); });
+      a.addEventListener('blur', function () { if (a.value.trim() !== '') a.value = yen(num(a.value)); });
+      $('[data-del]', w).onclick = function () { b.agency.splice(i, 1); renderAgency(); upd(); }; });
+  }
+  renderAgency();
+  $('#addLine').onclick = function () { if (b.agency.length >= 7) { toast('代行費用は7行までです'); return; } b.agency.push({name: '', note: '', amount: 0}); renderAgency(); upd(); $$('#agency .an').pop().focus(); };
+  $('#addDisc').onclick = function () { if (b.agency.length >= 7) { toast('代行費用は7行までです'); return; } b.agency.push({name: '割引', note: '', amount: 0, disc: true}); renderAgency(); upd(); };
+  $('#doTarget').onclick = function () {
+    var t = num($('#target').value); if (!(t > 0)) { toast('合計にしたい金額を入れてください'); return; }
+    var adj = -1; b.agency.forEach(function (l, i) { if (l.adj) adj = i; });
+    var base = estTotals(b).total - (adj >= 0 ? +b.agency[adj].amount : 0), diff = t - base;
+    if (diff > 0) { alertBox('その金額にはできません', '割引なしの合計が' + yen(base) + '円なので、それより高い金額にはできません。代行費用の金額を直してください。'); return; }
+    if (diff === 0) { if (adj >= 0) b.agency.splice(adj, 1); }
+    else if (adj >= 0) b.agency[adj].amount = diff;
+    else { if (b.agency.length >= 7) { toast('代行費用は7行までです'); return; } b.agency.push({name: '割引', note: '', amount: diff, disc: true, adj: true}); }
+    renderAgency(); upd(); toast('合計を' + yen(t) + '円にしました（割引の名前は変えられます）');
+  };
+  var no = $('#e_no'), subj = $('#e_subj'), rem = $('#e_rem');
+  no.addEventListener('input', function () { b.no = no.value.trim(); b.noAuto = false; });
+  subj.addEventListener('input', function () { b.subjAuto = false; b.subject = subj.value; upd(); });
+  rem.addEventListener('input', function () { b.remAuto = false; b.remarks = rem.value; upd(); });
+  $('#subjAuto').onclick = function () { b.subjAuto = true; upd(true); };
+  $('#remAuto').onclick = function () { b.remAuto = true; upd(true); };
+  function upd(force) {
+    legalLines(b).forEach(function (l) { var inp = $('#lg_' + l.k); if (!inp) return; $('#ln_' + l.k).textContent = '（' + l.note + '）'; if ((!l.manual || force) && document.activeElement !== inp) inp.value = yen(l.amount); });
+    if (b.subjAuto && (force || document.activeElement !== subj)) subj.value = autoSubject(b);
+    if (b.remAuto && (force || document.activeElement !== rem)) rem.value = autoRemarks(b);
+    var t = estTotals(b); $('#esum').innerHTML = '<div><span class="big">¥' + yen(t.total) + ' -</span></div><div class="muted">法定費用 ' + yen(t.legal) + '円 ＋ 代行費用 ' + yen(t.agency) + '円</div>';
+    var w = []; var lay = drawEstimate(b, 0.25); if (lay.overflow) w.push('備考や行が多くて、紙の下からはみ出します。行か備考を減らしてください。');
+    if (b.jbStart && b.jbStart < '2026-11-01') w.push('自賠責の始期が2026年10月31日以前です。保険料が改定前の額になるので、金額を直してください。');
+    $('#ewarn').innerHTML = w.map(function (x) { return '<div class="warn">' + esc(x) + '</div>'; }).join('');
+  }
+  bindFields(main, EST_FIELDS, b, 'e', function () { upd(); });
+  bindFields(main, EST_DOC_FIELDS, b, 'd', function () { if (b.noAuto && b.date) { b.no = nextNo(b.date, b.id); no.value = b.no; } upd(); });
+  upd(true);
+  function valid() { if (!checkReq(main, EST_FIELDS, b, 'e') || !checkReq(main, EST_DOC_FIELDS, b, 'd')) return false; if (!b.no) { toast('見積番号を入れてください'); return false; } return true; }
+  $('#keep').onclick = function () { if (!valid()) return; keepBill(b); toast('保存しました'); go('home', {}, true); };
+  $('#show').onclick = function () { if (!valid()) return; keepBill(b); go('billview', {id: b.id}); };
+};
+
+/* ---- 領収書を作る画面 ---- */
+var RCP_FIELDS = [
+  {k: 'to', l: '宛名（任意）', t: 'text', ph: '例：山田 太郎'},
+  {k: 'maker', l: 'メーカー', t: 'text', ph: '例：トヨタ'},
+  {k: 'car', l: '車名', t: 'text', ph: '例：パッソ'},
+  {k: 'legal', l: '法定費用（実費・立替）', t: 'yen'},
+  {k: 'agency', l: '代行費用', t: 'yen', req: 1},
+  {k: 'agLabel', l: '代行費用の書き方', t: 'radio', o: [['代行費用', '代行費用'], ['代行費用（割引後）', '代行費用（割引後）']]},
+  {k: 'date', l: '発行日（受け取った日）', t: 'date', req: 1},
+  {k: 'rep', l: '代表者の欄', t: 'radio', o: [['print', '名前を印字'], ['sign', 'いつものサイン'], ['blank', '空欄（手書き）']], hint: function (b) { return b.rep === 'sign' && !cfg.sig ? '設定で「いつものサイン」を登録してください' : ''; }},
+  {k: 'repName', l: '代表者の名前', t: 'text', when: function (b) { return b.rep === 'print'; }},
+  {k: 'staff', l: '担当（任意）', t: 'text', ph: '作業した人の名前。空欄なら手書き用の線だけ'}
+];
+VIEWS.rcpedit = function () {
+  var b = S.bill; if (!b || b.kind !== 'rcp') return go('home', {}, true);
+  render(topbar('車検の領収書', b.no, true) + '<main>' + (b.fromEst ? '<div class="good">見積書（' + esc(b.no) + '）の内容を入れてあります。受け取った金額が違うときは直してください。</div>' : '') +
+    '<div class="card"><h3><span class="no">1</span>内容</h3>' + RCP_FIELDS.map(function (fd) { return fieldHtml(fd, b, 'r'); }).join('') +
+    '<div class="fld"><label for="r_td">但し書き</label><input type="text" id="r_td"><div class="hint"><button class="btn small" id="tdAuto">自動に戻す</button></div></div>' +
+    '<div class="fld"><label for="r_no">No.</label><input type="text" id="r_no" value="' + esc(b.no) + '"></div></div>' +
+    '<div class="card"><h3>金額</h3><div class="sum" id="rsum"></div><div id="rwarn"></div></div>' +
+    '<button class="btn primary" id="show">領収書を見る（保存・送る）</button><button class="btn" id="keep">保存して戻る</button></main>');
+  var main = $('main'), td = $('#r_td'), no = $('#r_no');
+  function upd(force) {
+    if (b.tdAuto && (force || document.activeElement !== td)) td.value = autoTadashi(b);
+    var t = rcpTotal(b); $('#rsum').innerHTML = '<div><span class="big">¥' + yen(t) + ' -</span></div><div class="muted">法定費用 ' + yen(num(b.legal)) + '円 ＋ ' + esc(b.agLabel) + ' ' + yen(num(b.agency)) + '円</div>';
+    $('#rwarn').innerHTML = t >= 50000 ? '<div class="warn">紙に印刷して渡すときは、200円の収入印紙が要ります（合計5万円以上）。PDFや画像で送るなら要りません。</div>' : '';
+  }
+  td.addEventListener('input', function () { b.tdAuto = false; b.tadashi = td.value; });
+  $('#tdAuto').onclick = function () { b.tdAuto = true; upd(true); };
+  no.addEventListener('input', function () { b.no = no.value.trim(); b.noAuto = false; });
+  bindFields(main, RCP_FIELDS, b, 'r', function () { if (b.noAuto && b.date) { b.no = nextNo(b.date, b.id); no.value = b.no; } upd(); });
+  upd(true);
+  function valid() { if (!checkReq(main, RCP_FIELDS, b, 'r')) return false; if (!b.no) { toast('No.を入れてください'); return false; } if (b.rep === 'sign') { if (!cfg.sig) { toast('設定で「いつものサイン」を登録してください'); return false; } b.sig = cfg.sig; } else b.sig = ''; return true; }
+  $('#keep').onclick = function () { if (!valid()) return; keepBill(b); toast('保存しました'); go('home', {}, true); };
+  $('#show').onclick = function () { if (!valid()) return; keepBill(b); go('billview', {id: b.id}); };
+};
+
+/* ---- 見る・保存・送る（アプリ／相手がリンクを開いたとき） ---- */
+VIEWS.billview = function (p) {
+  var b = p.pub ? S.bill : (findBill(p.id) || S.bill); if (!b) return go('home', {}, true);
+  var est = b.kind === 'est', img = '';
+  try { img = billCanvas(b, 2).toDataURL('image/png'); } catch (e) {}
+  var canShareFiles = !APP && navigator.canShare && (function () { try { return navigator.canShare({files: [new File([new Uint8Array(1)], 'a.png', {type: 'image/png'})]}); } catch (e) { return false; } })();
+  render(topbar(est ? '御見積書' : '領収書', (b.biz || '車両管理サービスGCS') + '　' + b.no, !p.pub) + '<main>' +
+    '<div class="card" style="padding:8px"><img alt="' + (est ? '御見積書' : '領収書') + '" src="' + img + '" style="width:100%;display:block;border:1px solid #dfe3ea;border-radius:6px"></div>' +
+    '<div class="card"><div class="row2"><button class="btn primary" id="pdf">PDFで保存</button><button class="btn" id="png">画像で保存</button></div>' +
+    (canShareFiles ? '<div class="row2"><button class="btn" id="pdfs">PDFを共有</button><button class="btn" id="pngs">画像を共有</button></div>' : '') +
+    (p.pub ? '<p class="muted">うまく保存できない時は、画面右上のメニューから「ブラウザで開く」を選んでからもう一度押してください。</p>' : '') + '</div>' +
+    (p.pub ? '' : '<div class="card"><button class="btn line" id="send">LINEなどで送る（リンク）</button><p class="muted mt0">お客さんはリンクを開くと、この' + (est ? '見積書' : '領収書') + 'を見てPDFや画像で保存できます。中身はリンクの中だけに入り、サーバーには残りません。</p>' +
+      (est ? '<button class="btn gold" id="mkRcp">この見積から領収書を作る</button>' : '') +
+      '<button class="btn" id="edit">直す</button><button class="btn" id="dup">コピーして新しく作る</button><button class="btn danger" id="del">削除</button></div>') + '</main>');
+  $('#pdf').onclick = function () { saveBillPdf(b, false); };
+  $('#png').onclick = function () { saveBillPng(b, false); };
+  if ($('#pdfs')) { $('#pdfs').onclick = function () { saveBillPdf(b, true); }; $('#pngs').onclick = function () { saveBillPng(b, true); }; }
+  if (p.pub) return;
+  $('#send').onclick = function () { busy(true); var pub = clone(b); delete pub.up; pack({k: est ? 'm' : 'q', v: 1, b: pub}).then(function (pk) { busy(false); shareText(billMessage(b, baseUrl() + '#' + (est ? 'm' : 'q') + '=' + pk)); }); };
+  if (est) $('#mkRcp').onclick = function () { S.bill = newRcp(b); go('rcpedit'); };
+  $('#edit').onclick = function () { S.bill = clone(b); go(est ? 'estedit' : 'rcpedit'); };
+  $('#dup').onclick = function () { var c = clone(b); c.id = rid(); c.date = today(); c.no = nextNo(c.date); c.noAuto = true; delete c.up; if (c.kind === 'rcp') c.fromEst = ''; S.bill = c; go(est ? 'estedit' : 'rcpedit'); };
+  $('#del').onclick = function () { confirmBox('削除しますか？', '「' + billTitle(b) + '」（' + b.no + '）をこのスマホから消します。', '削除する', function () { bills = bills.filter(function (x) { return x.id !== b.id; }); saveBills(); go('home', {}, true); }, true); };
+};
+
+/* ---- 設定：法定費用の単価 ---- */
+function feeCardHtml() { var f = fees(); return '<div class="card"><h3>車検の法定費用の単価</h3><p class="muted mt0">見積書に自動で入る金額です（' + esc(FEES0.rev) + 'の額が入っています）。改定があったらここを直します。</p>' + FEE_FIELDS.map(function (fd) { return fieldHtml(fd, f, 'fee'); }).join('') + '<button class="btn" id="svfee">単価を保存</button><button class="btn small" id="rsfee">最初の金額に戻す</button></div>'; }
+function bindFeeCard(root) {
+  var f = fees(); bindFields(root, FEE_FIELDS, f, 'fee', null);
+  $('#svfee').onclick = function () { var o = {}; FEE_FIELDS.forEach(function (fd) { if (String(f[fd.k]) !== String(FEES0[fd.k]) && f[fd.k] !== '') o[fd.k] = fd.t === 'yen' ? num(f[fd.k]) : f[fd.k]; }); cfg.fees = o; saveCfg(); toast('単価を保存しました'); };
+  $('#rsfee').onclick = function () { cfg.fees = {}; saveCfg(); go('settings', {}, true); toast('最初の金額に戻しました'); };
+}
 
 /* ---------- 起動 ---------- */
 (function start() {
@@ -1036,6 +1384,7 @@ function errorView(t, m) { render(topbar('デジタルサイン君', '', false) 
   if (pl && !APP) {
     unpack(pl.v).then(function (o) {
       if (pl.k === 's') { if (!o || o.k !== 's' || !TPL[o.t]) throw Error('x'); S.inDoc = o; go('sign', {}, true); }
+      else if (pl.k === 'm' || pl.k === 'q') { if (!o || !o.b || (o.b.kind !== 'est' && o.b.kind !== 'rcp')) throw Error('x'); S.bill = o.b; go('billview', {pub: 1}, true); }
       else { if (!o || o.k !== 'r') throw Error('x'); S.ret = o; go('final', {}, true); }
     }).catch(function () { errorView('リンクが読めませんでした', 'リンクが途中で切れている可能性があります。送ってくれた人に、もう一度送ってもらってください。'); });
     window.addEventListener('hashchange', function () { location.reload(); });
