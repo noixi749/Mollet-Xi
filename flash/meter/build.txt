@@ -1,0 +1,35 @@
+結果 失敗（failure）
+時刻 2026-12-07 07:22
+ファーム 2.2.0
+コミット 21b95a8
+コンパイルできなかった。前の .bin はそのまま
+
+--- コンパイルの記録（最後の方） ---
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:363:6: error: variable or field 'dbUpdate' declared void
+  363 | void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
+      |      ^~~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:363:15: error: 'Debounce' was not declared in this scope
+  363 | void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
+      |               ^~~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:363:25: error: 'd' was not declared in this scope
+  363 | void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
+      |                         ^
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:363:37: error: expected primary-expression before 'ms'
+  363 | void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
+      |                                     ^~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:363:50: error: expected primary-expression before 'stableMs'
+  363 | void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
+      |                                                  ^~~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:675:6: error: variable or field 'setMode' declared void
+  675 | void setMode(Mode m) {
+      |      ^~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:675:14: error: 'Mode' was not declared in this scope
+  675 | void setMode(Mode m) {
+      |              ^~~~
+
+[92mUsed library[0m [92mVersion[0m [90mPath[0m
+[93mPreferences[0m  3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/Preferences[0m
+
+[92mUsed platform[0m [92mVersion[0m [90mPath[0m
+[93mesp32:esp32[0m   3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13[0m
+Error during build: exit status 1
