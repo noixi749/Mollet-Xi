@@ -45,6 +45,15 @@ https://noixi749.github.io/Mollet-Xi/flash/
 - ファーム 1.1.0 から、金ロガー（子基板でパルサーをつないだロガー）がデータ盗む君の計測もします。データ盗む君アプリで「MolletXi-LOG」を選んでつなぎます。
 - 2回目からは、スマホだけで更新できます（アプリの「ファームを更新」か BOOT ボタン2秒 → Wi-Fi「MolletXi-LOG-UPDATE」→ 192.168.4.1）。
 
+## メーター変換器のファーム
+
+https://noixi749.github.io/Mollet-Xi/flash/#meter
+
+- L500V に LA300S のメーターを付ける ESP32 の変換器。元のファイルは `firmware/MolletXi_Meter/`。
+- `firmware/MolletXi_Meter/` を変えて main に置くと、GitHub Actions がコンパイルして `flash/meter/` に .bin を置きます（ESP32 Arduino core 3.3.13・ESP32 Dev Module）。
+- スマホは書き込む君で `MolletXi_Meter.merged.bin` を、パソコンは書き込みページのボタンで。どちらも変換器の設定は消えません。
+- うまく作れなかった時は `flash/meter/build.txt` にコンパイルの記録が残ります。
+
 ## APK の入れ方
 
 1. 上のリンクをスマホで開いてダウンロード

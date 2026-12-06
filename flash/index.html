@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mollet Xi 書き込みページ</title>
-<meta name="description" content="Mollet Xi のロガー（CATロガー・金ロガー）のファームを、ブラウザから書き込む">
+<meta name="description" content="Mollet Xi のロガー（CATロガー・金ロガー）とメーター変換器のファームを書き込む">
 <link rel="icon" href="../icon-192.png">
 <script type="module">
 // 書き込みの部品（ESP Web Tools）。unpkg がだめなら jsDelivr から
@@ -46,7 +46,7 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
 <body>
 <main>
   <header><img src="../icon-192.png" alt=""><div><h1>Mollet Xi 書き込みページ</h1></div></header>
-  <p class="sub">ロガーの ESP32 に、ブラウザからファームを書き込みます。Arduino IDE はいりません。</p>
+  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a></p>
 
   <section class="card">
     <h2>CATロガー <span class="ver">1.1.0</span></h2>
@@ -90,6 +90,43 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
     <div class="ok">CATロガー以外の .bin（CDI 用など）を選んでも、ロガーは書き込みません。10分なにもしなければ、ふつうのロガーに戻ります。</div>
     <div class="warn">1.0.1 以前のファームには、スマホで更新する仕組みが入っていません。<b>最初の1回は、上の「パソコンで書き込む」で。</b></div>
   </section>
+
+  <section class="card" id="meter">
+    <h2>メーター変換器 <span class="ver" id="mVer">—</span></h2>
+    <p>L500V に LA300S（ミライース）のメーターを付ける ESP32 の変換器。ファームは GitHub が自動でコンパイルして、ここに置きます。<span class="note" id="mInfo"></span></p>
+    <div class="warn" id="mNone" hidden>まだ GitHub がファームを作っている途中です。5 分くらいたってから、このページを読み込み直してください。</div>
+
+    <h3>スマホで書き込む（書き込む君）</h3>
+    <ol>
+      <li>下の「全部入りをダウンロード」を押して、スマホに <code>MolletXi_Meter.merged.bin</code> を保存する</li>
+      <li>ESP32 をスマホに OTG でつなぐ（基板の J1 の 12V は外す。ESP32 はスマホの電気で動く）</li>
+      <li>書き込む君で「つなぐ」→「bin を選ぶ」で保存した <code>MolletXi_Meter.merged.bin</code> →「書き込む」</li>
+      <li>「書き込み完了」が出たら、モニタのタブで <code>st</code> を押して、番号が上と同じか見る</li>
+    </ol>
+    <div class="act"><a class="btn" href="meter/MolletXi_Meter.merged.bin" download="MolletXi_Meter.merged.bin">全部入りをダウンロード（書き込む君用）</a></div>
+    <p class="note">変換器の設定（車速センサーの数・補正・覚えた ID）は消えません。アプリだけの <a href="meter/MolletXi_Meter.bin" download="MolletXi_Meter.bin">MolletXi_Meter.bin</a> もあります（前に Arduino で書いた ESP32 用）。</p>
+
+    <h3>パソコンで書き込む</h3>
+    <ol>
+      <li><b>パソコンの Chrome か Edge</b> でこのページを開いて、ESP32 を USB でつなぐ</li>
+      <li>下のボタン → <span class="en">CP210x</span> か <span class="en">CH340</span> を選んで「接続」→ <span class="en">Install Mollet Xi メーター変換器</span> → <span class="en">Install</span></li>
+    </ol>
+    <div class="act">
+      <esp-web-install-button manifest="meter/manifest.json">
+        <button slot="activate" class="btn ghost">パソコンにつないで書き込む</button>
+        <div slot="unsupported" class="warn">このブラウザでは書き込めません。<b>パソコンの Chrome か Edge</b> か、スマホなら書き込む君で。</div>
+        <div slot="not-allowed" class="warn">このページは https で開いてください。</div>
+      </esp-web-install-button>
+    </div>
+    <p class="note">うまくいかなかった時の記録：<a href="meter/build.txt">build.txt</a></p>
+  </section>
+  <script>
+  fetch('meter/info.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { document.getElementById('mNone').hidden = false; return; }
+    document.getElementById('mVer').textContent = j.version;
+    document.getElementById('mInfo').textContent = '（' + j.time + ' に作成）';
+  }).catch(() => { document.getElementById('mNone').hidden = false; });
+  </script>
 
   <footer>Mollet Xi ∕ 製作者 Naohisa Akiyama ・ <a href="../">Mollet Xi アプリへ</a> ・ <a href="../nusumu/">データ盗む君</a></footer>
 </main>
