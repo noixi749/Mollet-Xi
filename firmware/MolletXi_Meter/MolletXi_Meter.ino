@@ -130,6 +130,16 @@ bool     isSkip[NMSG];      // 手で止めた
 bool     hasOvr[NMSG];      // set で一時的に中身を変えている
 uint8_t  ovr[NMSG][8];
 
+// 関数の引数に使う型はここ（最初の関数より前）に置く。Arduino は関数の宣言をこの下に自動で足すので、
+// 型が後ろにあると「Debounce was not declared」などでコンパイルできない
+struct Debounce {
+  int pin;
+  bool state;        // true＝入（GND に落ちている）
+  bool raw;
+  uint32_t since;
+};
+enum Mode { M_IDLE, M_RUN, M_SEND };
+
 int findMsg(uint16_t id) {
   for (int i = 0; i < NMSG; i++) if (TABLE[i].id == id) return i;
   return -1;
@@ -350,12 +360,6 @@ float engineRpm() {
 }
 
 // ---------------------------------------------------------------- スモール・シフトの線（ばたつきを消す）
-struct Debounce {
-  int pin;
-  bool state;        // true＝入（GND に落ちている）
-  bool raw;
-  uint32_t since;
-};
 Debounce dbTail = {PIN_TAIL, false, false, 0};
 Debounce dbSft[4] = {{PIN_SFT[0], false, false, 0}, {PIN_SFT[1], false, false, 0}, {PIN_SFT[2], false, false, 0}, {PIN_SFT[3], false, false, 0}};
 uint8_t lastShift = 0x00;
@@ -494,7 +498,6 @@ void putWheels(uint8_t* d, float kmh) {
   for (int i = 0; i < 7; i++) d[i] = (acc >> (56 - 8 * i)) & 0xFF;
 }
 
-enum Mode { M_IDLE, M_RUN, M_SEND };
 Mode mode = M_IDLE;
 float fixedKmh = 0;
 
