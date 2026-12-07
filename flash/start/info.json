@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "time": "2026-12-08 08:25",
+  "commit": "2cee670",
+  "core": "3.3.13",
+  "files": {
+    "MolletXi_Start.merged.bin": {
+      "size": 1208816,
+      "md5": "a498c39283d7038b50f6cda03c8096ea"
+    },
+    "MolletXi_Start.bin": {
+      "size": 1143280,
+      "md5": "6cd6c358b89441a1f82665129ad48021"
+    },
+    "bootloader.bin": {
+      "size": 25344,
+      "md5": "1d0f0e8144adc7e367c91dd601271a7d"
+    },
+    "partitions.bin": {
+      "size": 3072,
+      "md5": "70007348574201233bc0cb17155e9d12"
+    },
+    "boot_app0.bin": {
+      "size": 8192,
+      "md5": "e6327541e2dc394ca2c3b3280ac0f39f"
+    }
+  }
+}
