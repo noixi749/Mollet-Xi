@@ -46,7 +46,7 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
 <body>
 <main>
   <header><img src="../icon-192.png" alt=""><div><h1>Mollet Xi 書き込みページ</h1></div></header>
-  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a></p>
+  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a>　<a href="#start">エンジンかける君 ↓</a></p>
 
   <section class="card">
     <h2>CATロガー <span class="ver">1.1.0</span></h2>
@@ -126,6 +126,37 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
     document.getElementById('mVer').textContent = j.version;
     document.getElementById('mInfo').textContent = '（' + j.time + ' に作成）';
   }).catch(() => { document.getElementById('mNone').hidden = false; });
+  </script>
+
+  <section class="card" id="start">
+    <h2>エンジンかける君 <span class="ver" id="sVer">—</span></h2>
+    <p>L500V をスマホ（Bluetooth）でかける ESP32 の基板。ファームは GitHub が自動でコンパイルして、ここに置きます。<span class="note" id="sInfo"></span></p>
+    <div class="warn" id="sNone" hidden>まだ GitHub がファームを作っている途中です。5 分くらいたってから、このページを読み込み直してください。</div>
+    <h3>スマホで書き込む（書き込む君）</h3>
+    <ol>
+      <li>下の「全部入りをダウンロード」で <code>MolletXi_Start.merged.bin</code> を保存する</li>
+      <li>ESP32 をスマホに OTG でつなぐ（<b>車の 12V は隠しスイッチで切っておく</b>）</li>
+      <li>書き込む君で「つなぐ」→「bin を選ぶ」→「書き込む」</li>
+      <li>モニタのタブで <code>st</code> を押して、版が上と同じか見る</li>
+    </ol>
+    <div class="act"><a class="btn" href="start/MolletXi_Start.merged.bin" download="MolletXi_Start.merged.bin">全部入りをダウンロード（書き込む君用）</a></div>
+    <div class="act"><a class="btn ghost" href="../apk/Kakeru.apk" download="Kakeru.apk">スマホのアプリ（Kakeru.apk）</a></div>
+    <h3>パソコンで書き込む</h3>
+    <div class="act">
+      <esp-web-install-button manifest="start/manifest.json">
+        <button slot="activate" class="btn ghost">パソコンにつないで書き込む</button>
+        <div slot="unsupported" class="warn">このブラウザでは書き込めません。<b>パソコンの Chrome か Edge</b> か、スマホなら書き込む君で。</div>
+        <div slot="not-allowed" class="warn">このページは https で開いてください。</div>
+      </esp-web-install-button>
+    </div>
+    <p class="note">うまくいかなかった時の記録：<a href="start/build.txt">build.txt</a></p>
+  </section>
+  <script>
+  fetch('start/info.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { document.getElementById('sNone').hidden = false; return; }
+    document.getElementById('sVer').textContent = j.version;
+    document.getElementById('sInfo').textContent = '（' + j.time + ' に作成）';
+  }).catch(() => { document.getElementById('sNone').hidden = false; });
   </script>
 
   <footer>Mollet Xi ∕ 製作者 Naohisa Akiyama ・ <a href="../">Mollet Xi アプリへ</a> ・ <a href="../nusumu/">データ盗む君</a></footer>

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>エンジンかける君</title>
+<style>
+:root{
+  --bg:#111318;--card:#1b1e26;--card2:#232733;--line:#2e3340;--tx:#eef0f4;--mut:#8b93a5;
+  --go:#ff5a36;--go2:#ff8a3d;--run:#2fd27a;--acc:#f5b83d;--ig:#4aa8ff;--bad:#ff4d6d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Noto Sans JP",sans-serif;font-size:15px}
+body{padding-bottom:72px;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.02em}
+header h1 small{display:block;font-size:11px;color:var(--mut);font-weight:500;letter-spacing:.08em}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;border-radius:99px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.chip i{width:8px;height:8px;border-radius:50%;background:#555}
+.chip.ok{color:var(--run)} .chip.ok i{background:var(--run)}
+.chip.wait i{background:var(--acc);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+main{padding:6px 14px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:700}
+.big{font-size:28px;font-weight:800;margin:2px 0}
+.sub{color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.lamps{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.lamp{font-size:12px;padding:4px 9px;border-radius:8px;background:var(--card2);color:#5d6475;border:1px solid var(--line)}
+.lamp.on{color:#111;font-weight:700}
+.lamp.acc.on{background:var(--acc)}.lamp.ig.on{background:var(--ig)}.lamp.st.on{background:var(--go)}.lamp.run.on{background:var(--run)}.lamp.brk.on{background:#ff6b8b}.lamp.drv.on{background:#c79bff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat{background:var(--card2);border-radius:12px;padding:8px 10px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:11px;color:var(--mut)}
+.startwrap{display:flex;justify-content:center;margin:18px 0 8px}
+.startbtn{position:relative;width:210px;height:210px;border-radius:50%;border:none;background:radial-gradient(circle at 35% 30%,#ff7a4f,#d63a1c 70%);color:#fff;font-size:22px;font-weight:800;box-shadow:0 10px 40px rgba(255,90,54,.35),inset 0 -6px 0 rgba(0,0,0,.2);touch-action:none}
+.startbtn small{display:block;font-size:12px;font-weight:600;opacity:.85;margin-top:4px}
+.startbtn svg{position:absolute;inset:-8px;width:226px;height:226px;transform:rotate(-90deg);pointer-events:none}
+.startbtn.run{background:radial-gradient(circle at 35% 30%,#4ff09a,#1a9a56 70%);box-shadow:0 10px 40px rgba(47,210,122,.3)}
+.startbtn.dis{filter:grayscale(.8) brightness(.6)}
+.startbtn.run.dis,.startbtn.crank.dis{filter:none}
+.startbtn.crank{animation:shake .12s infinite}
+@keyframes shake{0%{transform:translate(0,0)}50%{transform:translate(1px,-1px)}100%{transform:translate(-1px,1px)}}
+button.b{flex:1;min-width:90px;padding:14px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:15px;font-weight:700}
+button.b:active{filter:brightness(1.3)}
+button.b.stop{background:#3a1c24;border-color:#5c2733;color:#ff9aa9;position:relative;overflow:hidden}
+button.b.stop .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,77,109,.35)}
+button.b.pri{background:var(--go);border-color:var(--go);color:#fff}
+button.b.sm{flex:none;padding:9px 12px;font-size:13px;min-width:0}
+.msg{min-height:22px;text-align:center;color:var(--mut);font-size:13px;margin-top:6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#151820;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:none;color:var(--mut);padding:10px 0 12px;font-size:12px;font-weight:700}
+nav button svg{display:block;margin:0 auto 3px;width:22px;height:22px}
+nav button.on{color:var(--go2)}
+.dev{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:var(--card2);margin-top:8px}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+.rng{display:flex;align-items:center;gap:10px}
+.rng input{flex:1;accent-color:var(--go)}
+.rng output{min-width:64px;text-align:right;font-weight:800}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--go)}
+.sw span small{display:block;color:var(--mut);font-size:11px}
+input.t{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1015;color:var(--tx);font-size:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}
+.modal.on{display:flex}
+.modal .card{width:100%;max-width:380px}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#2a2f3c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center;z-index:10}
+.toast.on{opacity:1}
+.toast.bad{background:#5c1f2c}
+.doc p,.doc li{font-size:14px;line-height:1.65}
+.doc ol,.doc ul{padding-left:20px;margin:6px 0}
+.doc h3{font-size:15px;margin:14px 0 4px;color:var(--go2)}
+.doc table{width:100%;border-collapse:collapse;font-size:13px}
+.doc td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.doc td:first-child{white-space:nowrap;color:var(--acc);font-weight:700}
+.warn{background:#3a2a12;border:1px solid #6b4a17;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;color:#ffd79a}
+.diag{width:100%;background:#0e1015;border-radius:12px;border:1px solid var(--line)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1><small>Mollet Xi</small>エンジンかける君</h1>
+  <span id="chip" class="chip"><i></i><span id="chipT">未接続</span></span>
+</header>
+
+<main>
+<!-- ホーム -->
+<section id="t-home" class="tab on">
+  <div id="pair" class="card hide">
+    <h2>最初に：車の ESP32 をさがす</h2>
+    <p class="sub">車の ESP32（エンジンかける君の基板）に電気を入れて、近くで押してな。</p>
+    <div class="row"><button class="b pri" id="scanBtn">さがす</button></div>
+    <div id="devs"></div>
+    <p class="sub" id="scanMsg"></p>
+  </div>
+
+  <div id="ctl" class="hide">
+    <div class="card">
+      <div class="sub" id="stSub">状態</div>
+      <div class="big" id="stBig">—</div>
+      <div class="lamps">
+        <span class="lamp acc" id="lpA">ACC</span><span class="lamp ig" id="lpG">IG</span><span class="lamp st" id="lpC">セル</span>
+        <span class="lamp run" id="lpR">発電</span><span class="lamp brk" id="lpB">ブレーキ</span><span class="lamp drv" id="lpD">乗ってる</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>電池</span><b id="sBat">—</b></div>
+        <div class="stat"><span id="sWL">暖機タイマー</span><b id="sWarm">—</b></div>
+      </div>
+    </div>
+
+    <div class="startwrap">
+      <button class="startbtn" id="startBtn">
+        <svg viewBox="0 0 226 226"><circle id="ring" cx="113" cy="113" r="108" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="679" stroke-dashoffset="679" opacity=".9"/></svg>
+        <span id="startT">エンジン始動</span><small id="startS">長押し</small>
+      </button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="b" id="accBtn">ACC</button>
+      <button class="b" id="onBtn">ON</button>
+      <button class="b stop" id="stopBtn"><span class="fill" id="stopFill"></span><span style="position:relative">長押しで停止</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- 設定 -->
+<section id="t-set" class="tab">
+  <div class="card">
+    <h2>エンジンかける君（車の基板）の設定</h2>
+    <div class="sub" id="fwv">つないだら読み込む</div>
+    <label class="f">セルを回す最大の秒数</label>
+    <div class="rng"><input type="range" id="cCrank" min="8" max="50" step="1"><output id="oCrank"></output></div>
+    <label class="f">スマホでかけた時の暖機タイマー（乗ってブレーキを踏んだら消える）</label>
+    <div class="rng"><input type="range" id="cWarm" min="0" max="30" step="1"><output id="oWarm"></output></div>
+    <label class="f">エンジンを止めたまま ACC／ON で放っておいたら切る</label>
+    <div class="rng"><input type="range" id="cIdle" min="0" max="120" step="5"><output id="oIdle"></output></div>
+    <div style="margin-top:12px">
+      <div class="sw"><span>充電ランプの線（L）をつないだ<small>かかったらすぐセルを止める・エンストが分かる</small></span><input type="checkbox" id="cR"></div>
+      <div class="sw"><span>ブレーキランプの線をつないだ<small>無いと暖機タイマーは動かない（運転中に止まらんように）</small></span><input type="checkbox" id="cB"></div>
+      <div class="sw"><span>電池の電圧の線をつないだ<small>弱い時はセルを回さない・放置で切る</small></span><input type="checkbox" id="cV"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="b pri" id="saveCfg">基板に保存</button></div>
+  </div>
+  <div class="card">
+    <h2>このスマホ</h2>
+    <div class="sw"><span>つなぐ相手<small id="addrT">—</small></span><button class="b sm" id="forgetBtn">忘れる</button></div>
+    <div class="sw"><span>合言葉<small>スマホに覚えている合言葉を入れ直す</small></span><button class="b sm" id="keyBtn">入れ直す</button></div>
+    <p class="sub" style="line-height:1.6">基板の合言葉を変える時は、基板の BOOT ボタンを 5 秒押す → 3 分以内にこのアプリで新しい合言葉を決める。</p>
+  </div>
+</section>
+
+<!-- 配線 -->
+<section id="t-wire" class="tab doc">
+  <div class="card">
+    <h2>しくみ</h2>
+    <p>キースイッチの裏の線に、リレーを「並べて」つなぐだけ。元のキーもそのまま使える。ESP32 が ACC・IG・セルのリレーを入れる。</p>
+    <svg class="diag" viewBox="0 0 360 300" font-size="11" font-family="sans-serif">
+      <rect x="10" y="20" width="96" height="44" rx="8" fill="#232733" stroke="#4a5160"/>
+      <text x="58" y="40" fill="#eef0f4" text-anchor="middle">バッテリー</text><text x="58" y="55" fill="#8b93a5" text-anchor="middle">常時12V</text>
+      <rect x="10" y="100" width="96" height="44" rx="8" fill="#232733" stroke="#4a5160"/>
+      <text x="58" y="120" fill="#eef0f4" text-anchor="middle">隠しスイッチ</text><text x="58" y="135" fill="#8b93a5" text-anchor="middle">＋2Aヒューズ</text>
+      <rect x="10" y="180" width="96" height="44" rx="8" fill="#232733" stroke="#4a5160"/>
+      <text x="58" y="200" fill="#eef0f4" text-anchor="middle">降圧 5V</text><text x="58" y="215" fill="#8b93a5" text-anchor="middle">MP1584</text>
+      <rect x="130" y="170" width="92" height="64" rx="8" fill="#2a2216" stroke="#ff8a3d"/>
+      <text x="176" y="196" fill="#ffb27a" text-anchor="middle" font-weight="700">ESP32</text><text x="176" y="212" fill="#8b93a5" text-anchor="middle">D25 D26 D27</text>
+      <rect x="130" y="100" width="92" height="44" rx="8" fill="#232733" stroke="#4a5160"/>
+      <text x="176" y="120" fill="#eef0f4" text-anchor="middle">ULN2003A</text><text x="176" y="135" fill="#8b93a5" text-anchor="middle">リレーを動かす</text>
+      <g fill="#232733" stroke="#4a5160"><rect x="250" y="14" width="100" height="34" rx="7"/><rect x="250" y="58" width="100" height="34" rx="7"/><rect x="250" y="102" width="100" height="34" rx="7"/></g>
+      <text x="300" y="35" fill="#f5b83d" text-anchor="middle">ACC リレー</text><text x="300" y="79" fill="#4aa8ff" text-anchor="middle">IG リレー</text><text x="300" y="123" fill="#ff5a36" text-anchor="middle">セル リレー</text>
+      <rect x="250" y="170" width="100" height="64" rx="8" fill="#232733" stroke="#4a5160"/>
+      <text x="300" y="192" fill="#eef0f4" text-anchor="middle">キースイッチ裏</text><text x="300" y="208" fill="#8b93a5" text-anchor="middle">AM・ACC・IG・ST</text><text x="300" y="223" fill="#8b93a5" text-anchor="middle">に並べてつなぐ</text>
+      <rect x="130" y="252" width="220" height="38" rx="8" fill="#1d2a22" stroke="#2fd27a"/>
+      <text x="240" y="268" fill="#7ff0b0" text-anchor="middle">入力（PC817）：充電ランプ L → D32</text><text x="240" y="283" fill="#7ff0b0" text-anchor="middle">ブレーキ → D33 ／ 電圧 → VP</text>
+      <g stroke="#8b93a5" stroke-width="2" fill="none">
+        <path d="M58 64V100M58 144V180M106 202H130M176 170V144M222 122H236V31H250M236 75H250M236 119H250M300 136V170"/>
+      </g>
+      <path d="M176 234V252" stroke="#2fd27a" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>部品</h2>
+    <table>
+      <tr><td>ESP32</td><td>DevKit 30ピン（ESP32-WROOM-32）1 個</td></tr>
+      <tr><td>リレー</td><td>車用 12V 40A の 4 ピン（30/85/86/87）3 個。ON で 12V になる線が 2 本ある車は 4 個</td></tr>
+      <tr><td>ULN2003A</td><td>1 個（リレーのコイルを動かす。逆起電力のダイオードも入ってる）</td></tr>
+      <tr><td>PC817</td><td>2 個（充電ランプ・ブレーキ）＋ 2.2kΩ ×2、10kΩ ×2</td></tr>
+      <tr><td>抵抗</td><td>10kΩ ×3（D25〜27 → GND）、100kΩ＋22kΩ（電圧）、0.1µF</td></tr>
+      <tr><td>降圧</td><td>MP1584（12V → 5V）</td></tr>
+      <tr><td>そのほか</td><td>隠しスイッチ、2A ヒューズ（基板の電源）、配線 2sq（リレーの接点側）、ギボシ</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>つなぎ方</h2>
+    <h3>1. キースイッチの線をテスターで調べる</h3>
+    <ol>
+      <li>ハンドル下のカバーを外して、キースイッチから出ているカプラーを見つける</li>
+      <li>テスターの − を車体アースに。キーを LOCK・ACC・ON・START にして、どの線が 12V になるか書く</li>
+      <li>いつも 12V ＝ AM（電源）、ACC で 12V ＝ ACC、ON で 12V ＝ IG、START だけ 12V ＝ ST</li>
+      <li>AM が 2 本、IG が 2 本ある車もある（その時は IG リレーを 2 個、同じ D26 で動かす）</li>
+    </ol>
+    <h3>2. リレーの接点（30 と 87）</h3>
+    <ul>
+      <li>ACC リレー：30 ← AM、87 → ACC の線</li>
+      <li>IG リレー：30 ← AM、87 → IG の線（2 本ならもう 1 個も同じ形で）</li>
+      <li>セル リレー：30 ← AM、87 → ST の線（キースイッチ側で取る。AT の P/N スイッチはそのまま通る）</li>
+      <li>元の線は切らずに、そこから分ける（キーでもかかるまま）</li>
+    </ul>
+    <h3>3. リレーのコイル（85 と 86）</h3>
+    <ul>
+      <li>86 ← 隠しスイッチの後の 12V</li>
+      <li>85 → ULN2003A の 16（ACC）・15（IG）・14（セル）番</li>
+      <li>ULN2003A：1・2・3 番 ← D25・D26・D27、8 番 → GND、9 番 → 隠しスイッチの後の 12V</li>
+    </ul>
+    <h3>4. 入力</h3>
+    <ul>
+      <li>充電ランプの線（オルタの L）：12V → 2.2kΩ → PC817 の 1 番、2 番 → GND。PC817 の 4 番 → D32（10kΩ で 3V3 へ）、3 番 → GND</li>
+      <li>ブレーキランプの線（スイッチのランプ側）：同じ形で D33 へ</li>
+      <li>電圧：12V → 100kΩ → VP → 22kΩ → GND</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>最初の試し（必ずやる）</h2>
+    <ol>
+      <li>机の上で：リレーの代わりに LED を付けて、ACC・ON・始動で順番に点くか見る</li>
+      <li>車で：まずセル リレーの線を外したまま ACC・ON だけ試す</li>
+      <li><b>シフトを D に入れて「始動」→ セルが回らないこと</b>（P/N スイッチが生きている確認）</li>
+      <li>P で始動 → かかったら 1 秒以内にセルが止まるか（充電ランプの線の確認）</li>
+      <li>乗ってブレーキを踏む → 「乗ってる」が点いて暖機タイマーが消えるか</li>
+    </ol>
+  </div>
+
+  <div class="warn">
+    ・キーを抜くとハンドルロックがかかる。キーが抜けん・刺さりにくい今のシリンダーなら、キーは LOCK のまま刺しっぱなしにしておけば、たいていハンドルはロックされん（ただしキーを回されたら誰でもかかる）。<br>
+    ・ESP32 はずっと電気を食う（30〜60mA くらい）。1〜2 週間乗らん時は隠しスイッチを切る。電池が弱ると基板は自分で寝て、ブレーキを踏むと起きる。<br>
+    ・Bluetooth が切れてもエンジンは止まらん。止めるのはアプリの「停止」か、キー。
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M8.5 9.5a5 5 0 1 0 7 0"/></svg>ホーム</button>
+  <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定</button>
+  <button data-t="wire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>配線</button>
+</nav>
+
+<div class="modal" id="mKey">
+  <div class="card">
+    <h2 id="mKeyH">合言葉</h2>
+    <p class="sub" id="mKeyP"></p>
+    <input class="t" id="k1" type="password" autocomplete="off" placeholder="合言葉（半角 4〜32 文字）">
+    <input class="t hide" id="k2" type="password" autocomplete="off" placeholder="もう一回" style="margin-top:8px">
+    <p class="sub" id="mKeyE" style="color:var(--bad)"></p>
+    <div class="row"><button class="b" id="mKeyNo">あとで</button><button class="b pri" id="mKeyOk">決定</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+var K = window.Kakeru;
+var $ = function(id){ return document.getElementById(id); };
+var S = null;          // 最後の状態
+var C = null;          // 設定
+var conn = 'none';
+var busy = null;       // {q, t, cmd}
+var keyMode = '';      // 'setup' | 'enter'
+var keyAsked = false;
+
+var ST_NAME = {OFF:'エンジン停止', ACC:'ACC', ON:'ON（エンジン止まってる）', PRE:'セル準備', CRANK:'セル回し中', CHECK:'かかったか見てる', RUN:'エンジン回ってる'};
+var RC = {0:'', 1:'もう回ってる', 2:'3回かからんかったので休み中', 3:'ちょっと待って', 4:'電池が弱いのでセルは回さん', 5:'セルの途中', 6:'運転中はブレーキ踏みながら停止して', 7:'知らん命令', 20:'合言葉がちがう', 21:'登録できん（受付時間外か、もう登録してある）', 22:'合言葉を5回まちがえたので30秒休み'};
+
+function toast(t, bad){ var e=$('toast'); e.textContent=t; e.className='toast on'+(bad?' bad':''); clearTimeout(e._t); e._t=setTimeout(function(){ e.className='toast'; }, 2600); }
+function vib(ms){ try{ K.vibrate(ms); }catch(e){} }
+
+// ---------- タブ ----------
+Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(b){
+  b.onclick = function(){
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(x){ x.classList.remove('on'); });
+    $('t-'+b.dataset.t).classList.add('on');
+    window.scrollTo(0,0);
+  };
+});
+
+// ---------- 接続 ----------
+function showConn(){
+  var c=$('chip'), t=$('chipT');
+  c.className='chip'+(conn==='ready'?' ok':(conn==='connecting'?' wait':''));
+  t.textContent = conn==='ready'?'接続中':conn==='connecting'?'つないでる…':conn==='btoff'?'Bluetooth 切':conn==='wrong'?'ちがう相手':'未接続';
+  var has = !!K.get('addr');
+  $('pair').classList.toggle('hide', has);
+  $('ctl').classList.toggle('hide', !has);
+  $('addrT').textContent = K.get('addr') || '—';
+  render();
+}
+
+$('scanBtn').onclick = function(){
+  if(!K.btOn()){ K.enableBt(); return; }
+  if(!K.perms()){ K.askPerm(); return; }
+  $('devs').innerHTML=''; $('scanMsg').textContent='さがしてる…';
+  K.scan();
+};
+var seen = {};
+function addDev(d){
+  if(seen[d.addr]) return; seen[d.addr]=1;
+  var e=document.createElement('div'); e.className='dev';
+  e.innerHTML='<div><b></b><div class="sub"></div></div><button class="b sm pri">つなぐ</button>';
+  e.querySelector('b').textContent=d.name; e.querySelector('.sub').textContent=d.addr+'　'+d.rssi+'dBm';
+  e.querySelector('button').onclick=function(){ K.connect(d.addr); conn='connecting'; showConn(); };
+  $('devs').appendChild(e);
+}
+
+// ---------- 命令を送る ----------
+function send(cmd){
+  if(conn!=='ready' || !S){ toast('つながってない', true); return false; }
+  if(busy && Date.now()-busy.t<3000) return false;
+  if(!K.get('key')){ askKey(S.k ? 'enter':'setup'); return false; }
+  busy = {q:S.q, t:Date.now(), cmd:cmd};
+  if(!K.send(cmd, S.n)){ busy=null; toast('送れなかった', true); return false; }
+  setTimeout(function(){ if(busy && busy.cmd===cmd && Date.now()-busy.t>=2900){ busy=null; toast('返事がない', true); render(); } }, 3000);
+  render();
+  return true;
+}
+
+// 長押し
+function hold(el, ms, onProg, onDone){
+  var t0=0, raf=0, fired=false;
+  function step(){
+    var p=Math.min(1,(Date.now()-t0)/ms); onProg(p);
+    if(p>=1){ if(!fired){ fired=true; vib(60); onDone(); } return; }
+    raf=requestAnimationFrame(step);
+  }
+  function down(e){ e.preventDefault(); if(el.classList.contains('dis')) return; t0=Date.now(); fired=false; vib(15); raf=requestAnimationFrame(step); }
+  function up(){ cancelAnimationFrame(raf); if(!fired) onProg(0); setTimeout(function(){ onProg(0); }, 250); }
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+hold($('startBtn'), 800, function(p){ $('ring').style.strokeDashoffset = 679*(1-p); }, function(){ send('START'); });
+hold($('stopBtn'), 1000, function(p){ $('stopFill').style.width=(p*100)+'%'; }, function(){ send('STOP'); });
+$('accBtn').onclick=function(){ if(S && S.s==='ACC') send('OFF'); else send('ACC'); };
+$('onBtn').onclick=function(){ if(S && S.s==='ON') send('OFF'); else send('ON'); };
+
+// ---------- 表示 ----------
+function mmss(s){ var m=Math.floor(s/60), r=s%60; return m+':'+(r<10?'0':'')+r; }
+function render(){
+  if(!S){ $('stBig').textContent = conn==='ready'?'読み込み中…':'—'; $('startBtn').className='startbtn dis'; return; }
+  $('stBig').textContent = ST_NAME[S.s]||S.s;
+  $('stSub').textContent = conn==='ready' ? '状態' : '状態（最後に見た時）';
+  [['lpA','a'],['lpG','g'],['lpC','c'],['lpR','r'],['lpB','b'],['lpD','d']].forEach(function(x){ $(x[0]).classList.toggle('on', !!S[x[1]]); });
+  $('sBat').textContent = S.bt ? (S.bt/1000).toFixed(1)+' V' : '—';
+  if(S.l>0){ $('sWL').textContent='次に回せるまで'; $('sWarm').textContent=S.l+' 秒'; }
+  else { $('sWL').textContent='暖機タイマー'; $('sWarm').textContent = S.w>0 ? mmss(S.w) : (S.d?'乗ってる':'—'); }
+  $('msg').textContent = S.m || '';
+  var b=$('startBtn'), cls='startbtn';
+  var running = S.s==='RUN', cranking = S.s==='PRE'||S.s==='CRANK'||S.s==='CHECK';
+  if(running){ cls+=' run dis'; $('startT').textContent='回ってる'; $('startS').textContent='止める時は下の停止'; }
+  else if(cranking){ cls+=' crank dis'; $('startT').textContent='セル回し中'; $('startS').textContent='…'; }
+  else { $('startT').textContent='エンジン始動'; $('startS').textContent = S.l>0 ? 'あと '+S.l+' 秒' : '長押し'; if(S.l>0) cls+=' dis'; }
+  if(conn!=='ready' || busy) cls+=' dis';
+  b.className=cls;
+  $('accBtn').textContent = S.s==='ACC' ? 'ACC 切' : 'ACC';
+  $('onBtn').textContent = S.s==='ON' ? 'ON 切' : 'ON';
+}
+
+function onData(o){
+  if(o.t==='c'){ C=o; loadCfg(); return; }
+  if(o.t!=='s') return;
+  var prev = S; S = o;
+  if(busy && o.q!==busy.q){
+    var rc=o.rc, cmd=busy.cmd; busy=null;
+    if(cmd==='SETUP' && rc){ K.put('key',''); }
+    if(rc===20){ toast(RC[20], true); askKey('enter', '合言葉がちがう。入れ直して'); }
+    else if(rc){ var t=RC[rc]||('エラー '+rc); if((rc===2||rc===3)&&o.l) t+='（あと '+o.l+' 秒）'; toast(t, true); vib(200); }
+    else if(cmd.indexOf('CFG:')===0) toast('保存した');
+  }
+  if(prev && prev.s!=='RUN' && o.s==='RUN'){ vib(300); toast('かかった！'); }
+  // 合言葉
+  if(!o.k && !keyAsked){ keyAsked=true; if(o.su) askKey('setup'); else toast('基板の合言葉がまだ。BOOT ボタンを 5 秒押して', true); }
+  if(o.k && !K.get('key') && !keyAsked){ keyAsked=true; askKey('enter'); }
+  render();
+}
+
+// ---------- 合言葉 ----------
+function askKey(mode, why){
+  keyMode=mode;
+  $('mKeyH').textContent = mode==='setup' ? '合言葉を決める' : '合言葉を入れる';
+  $('mKeyP').textContent = why || (mode==='setup' ? 'この合言葉を知ってるスマホだけがエンジンをかけられる。半角の英数字・記号で 4〜32 文字。忘れたら基板の BOOT ボタン 5 秒で消せる。' : '基板に登録した合言葉を入れて。');
+  $('k2').classList.toggle('hide', mode!=='setup');
+  $('k1').value=''; $('k2').value=''; $('mKeyE').textContent='';
+  $('mKey').classList.add('on');
+}
+$('mKeyNo').onclick=function(){ $('mKey').classList.remove('on'); };
+$('mKeyOk').onclick=function(){
+  var a=$('k1').value;
+  if(!/^[\x21-\x7e]{4,32}$/.test(a) || a.indexOf('|')>=0){ $('mKeyE').textContent='半角 4〜32 文字（| は使えない）'; return; }
+  if(keyMode==='setup'){
+    if(a!==$('k2').value){ $('mKeyE').textContent='2 回が合ってない'; return; }
+    if(!K.sendRaw('SETUP|'+a)){ $('mKeyE').textContent='つながってない'; return; }
+    busy={q:S?S.q:-1, t:Date.now(), cmd:'SETUP'};
+  }
+  K.put('key', a);
+  $('mKey').classList.remove('on');
+  toast(keyMode==='setup' ? '合言葉を登録した' : '覚えた');
+};
+$('keyBtn').onclick=function(){ askKey('enter'); };
+$('forgetBtn').onclick=function(){ K.forget(); S=null; C=null; seen={}; $('devs').innerHTML=''; showConn(); };
+
+// ---------- 設定 ----------
+function out(){
+  $('oCrank').textContent=($('cCrank').value/10).toFixed(1)+' 秒';
+  $('oWarm').textContent=$('cWarm').value==0?'止めない':$('cWarm').value+' 分';
+  $('oIdle').textContent=$('cIdle').value==0?'切らない':$('cIdle').value+' 分';
+}
+['cCrank','cWarm','cIdle'].forEach(function(i){ $(i).oninput=out; });
+function loadCfg(){
+  if(!C) return;
+  $('fwv').textContent='ファーム '+C.v;
+  $('cCrank').value=Math.round(C.crank/100); $('cWarm').value=C.warm; $('cIdle').value=C.idle;
+  $('cR').checked=!!C.r; $('cB').checked=!!C.b; $('cV').checked=!!C.bv;
+  out();
+}
+$('saveCfg').onclick=function(){
+  var s='CFG:c='+($('cCrank').value*100)+',w='+$('cWarm').value+',i='+$('cIdle').value+',r='+($('cR').checked?1:0)+',b='+($('cB').checked?1:0)+',v='+($('cV').checked?1:0);
+  send(s);
+};
+$('cCrank').value=30; $('cWarm').value=10; $('cIdle').value=30; out();
+
+// ---------- ネイティブから ----------
+window.onNative=function(type, v){
+  if(type==='conn'){ conn=v; if(v!=='ready'){ busy=null; } else { keyAsked=false; } showConn(); }
+  else if(type==='data'){ onData(v); }
+  else if(type==='scan'){ addDev(v); $('scanMsg').textContent=''; }
+  else if(type==='scanEnd'){ $('scanMsg').textContent = v || (Object.keys(seen).length?'':'見つからん。基板に電気きてる？近い？'); }
+  else if(type==='perm'){ if(v==='ng') toast('Bluetooth の許可がいる', true); }
+  else if(type==='err'){ toast(v, true); }
+};
+conn = K.state ? K.state() : 'none';
+showConn();
+})();
+</script>
+</body>
+</html>

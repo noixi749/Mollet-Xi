@@ -1,0 +1,79 @@
+# エンジンかける君（L500V をスマホでかける）のファームを GitHub で作る。
+# firmware/MolletXi_Start/ を変えて main に置くと、ここが動いて flash/start/ に .bin を置く。
+# 書き込む君（スマホ）は flash/start/MolletXi_Start.merged.bin、パソコンは flash/ の書き込みページから。
+name: エンジンかける君のファーム
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/MolletXi_Start/**'
+      - '.github/workflows/start-firmware.yml'
+      - '.github/scripts/start_pack.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: start-firmware
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ESP32_URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      CORE: esp32:esp32@3.3.13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 道具のキャッシュ
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-3.3.13-v1
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32 の道具を入れる
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP32_URL"
+          arduino-cli core install "$CORE" --additional-urls "$ESP32_URL"
+
+      - name: コンパイル（ESP32 Dev Module）
+        id: build
+        run: |
+          mkdir -p out
+          set -o pipefail
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app --warnings default \
+            --additional-urls "$ESP32_URL" --output-dir out firmware/MolletXi_Start 2>&1 | tee out/compile.log
+
+      - name: まとめる
+        if: always()
+        run: python3 .github/scripts/start_pack.py "${{ steps.build.outcome }}"
+
+      - name: リポジトリに置く
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flash/start
+          if git diff --cached --quiet; then echo "変わりなし"; exit 0; fi
+          git commit -m "エンジンかける君のファーム（${{ steps.build.outcome }}）"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: ページを作り直す
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+
+      - name: 失敗にする
+        if: steps.build.outcome != 'success'
+        run: exit 1
