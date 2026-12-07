@@ -89,13 +89,13 @@ volatile bool qHas = false;
 
 static const char *stName(ks::State s) {
   switch (s) {
-    case ks::S_OFF: return "OFF";
-    case ks::S_ACC: return "ACC";
-    case ks::S_ON: return "ON";
-    case ks::S_PRE: return "PRE";
-    case ks::S_CRANK: return "CRANK";
-    case ks::S_CHECK: return "CHECK";
-    case ks::S_RUN: return "RUN";
+    case ks::stOff: return "OFF";
+    case ks::stAcc: return "ACC";
+    case ks::stOn: return "ON";
+    case ks::stPre: return "PRE";
+    case ks::stCrank: return "CRANK";
+    case ks::stCheck: return "CHECK";
+    case ks::stRun: return "RUN";
   }
   return "?";
 }
@@ -362,7 +362,7 @@ static void goSleep() {
 static void led(uint32_t now) {
   bool on;
   if (logic.cr) on = (now / 80) % 2;
-  else if (logic.st == ks::S_RUN) on = true;
+  else if (logic.st == ks::stRun) on = true;
   else if (setupOpen) on = (now / 250) % 2;
   else if (connected) on = (now % 1000) < 100 || ((now % 1000) > 200 && (now % 1000) < 300);
   else on = (now % 2000) < 60;
