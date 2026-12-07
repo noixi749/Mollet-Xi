@@ -1,5 +1,5 @@
 /*
-  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.2
+  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.3
   ----------------------------------------------------------------------
   役目：L500V にミライース（LA300S）のメーターを付けるため、
         LA300S の車のコンピュータ（エンジン・CVT・ABS など）の代わりに CAN を流す。
@@ -16,6 +16,9 @@
               ほかの ID には本当の車速を入れたままなので、距離計は狂わない（idtest で確かめてから）
     ・液晶の「IDLE STOP」の時間（2.2）この数字がどの ID から来ているかを lcdscan で探す。
               見つかったら、そこに回転を出せるか試す
+    ・距離計を進める（2.3）付け替えたメーターの距離を、車の本当の距離に合わせる。机の上で
+              速い車速を流して、決めた km だけ進めたら自動で止まる（odoadd）。電源が切れても続きから。
+              車速センサーにパルスが来たら（車が動いたら）すぐやめる。進めるだけで、戻すことはできない
 
   元にした記録：2026-12-05 LA300S 実車（500kbps・11bit・36 種類・約 1,230 件/秒）
     車速   0x080 D0-1（上位が先）× 0.01 km/h、20ms ごと。021 D1-2・052 D4-5 も同じ値
@@ -57,7 +60,7 @@
 #include <Preferences.h>
 #include "driver/twai.h"
 
-#define FW_VER "2.2.0"
+#define FW_VER "2.3.0"
 
 // ---------------------------------------------------------------- ピン
 static const gpio_num_t PIN_CAN_TX = GPIO_NUM_25;
@@ -139,6 +142,18 @@ struct Debounce {
   uint32_t since;
 };
 enum Mode { M_IDLE, M_RUN, M_SEND };
+// 距離計を進める仕事（電源が切れても続けられるよう保存する）
+struct OdoJob {
+  uint32_t magic;
+  double remainKm;
+  double doneKm;
+  float kmh;
+};
+static const uint32_t ODO_MAGIC = 0x4F444F31;
+OdoJob odo = {0, 0, 0, 0};
+bool odoActive = false;
+uint32_t odoLastMs = 0, odoSaveMs = 0, odoSpd0 = 0;
+void odoTick();
 
 int findMsg(uint16_t id) {
   for (int i = 0; i < NMSG; i++) if (TABLE[i].id == id) return i;
@@ -652,6 +667,7 @@ void rxDrain() {
 // ---------------------------------------------------------------- まとめて回す
 void tick() {
   readInputs();
+  odoTick();
   txTick();
   rxDrain();
   canService();
@@ -699,6 +715,7 @@ void printStatus() {
   Serial.printf("  モード      ：%s%s\n", mn[mode], cfg.autorun ? "（電源オンで変換）" : "");
   Serial.printf("  CAN         ：%u kbps  %s\n", cfg.kbps, canOn ? "送受信" : "止まっている");
   Serial.printf("  車速        ：%.1f km/h を送信中\n", curKmh());
+  if (odoActive) Serial.printf("  距離計      ：odo で進めている途中（あと %.1f km・%.0f km/h）\n", odo.remainKm, odo.kmh);
   Serial.printf("  センサー    ：%.1f km/h（1回転 %u パルス、補正 %.1f %%）パルス累計 %lu\n", sensorKmh(), cfg.ppr, cfg.adj,
                 (unsigned long)spdCount);
   Serial.printf("  10番の読み  ：%.1f km/h（1km %u パルスとして）パルス累計 %lu\n", spdoKmh(), cfg.spdoPpk, (unsigned long)spdoCount);
@@ -773,6 +790,9 @@ void printHelp() {
   Serial.println("tachotest       回転を 0→9000→0 と送って、でかい数字を見る（線はいらない）");
   Serial.println("lcdscan         液晶の IDLE STOP の時間（00:00:00）がどの ID で動くか探す（ID ごと、5 分くらい）");
   Serial.println("lcdscan 04C     その ID の中を 1 バイトずつ試す");
+  Serial.println("odotest 199     その速さを 60 秒だけ送る（トリップが 199÷60＝3.3 km 進むか見る）");
+  Serial.println("odoadd 1234 199 距離計を 1234 km 進める（199 km/h で。終わると自動で止まる。電源が切れても続きから）");
+  Serial.println("odo / odostop   進め具合を見る／やめる");
   Serial.println("ids             流している ID の一覧");
   Serial.println("skip 3D1        その ID を送らない　unskip 3D1／unskip all で戻す");
   Serial.println("forget          覚えた「メーター自身の ID」を忘れる（メーターを替えた時）");
@@ -956,6 +976,96 @@ void doLcdScan(int only) {
   setMode(keep);
 }
 
+// ---------------------------------------------------------------- 距離計を進める（odo）
+// メーターの距離計は、CAN の車速を時間で積んで進む。机の上で速い車速を流して、決めた km だけ進める。
+// 戻すことはできない（メーターの中の記憶を書き換えないと減らない）。
+void odoSave() {
+  if (prefs.begin("mxmeter2", false)) {
+    if (odoActive) prefs.putBytes("odo", &odo, sizeof(OdoJob));
+    else if (prefs.getBytesLength("odo")) prefs.remove("odo");
+    prefs.end();
+  }
+}
+
+void odoLoad() {
+  if (prefs.begin("mxmeter2", true)) {
+    if (prefs.getBytesLength("odo") == sizeof(OdoJob)) {
+      OdoJob o;
+      prefs.getBytes("odo", &o, sizeof(OdoJob));
+      if (o.magic == ODO_MAGIC && o.remainKm > 0 && o.kmh >= 10 && o.kmh <= 650) {
+        odo = o;
+        odoActive = true;
+      }
+    }
+    prefs.end();
+  }
+}
+
+void odoPrintLeft() {
+  double h = odo.remainKm / odo.kmh;
+  int hh = (int)h, mm = (int)((h - hh) * 60 + 0.5);
+  if (mm == 60) { hh++; mm = 0; }
+  Serial.printf("odo：あと %.1f km（%.0f km/h で あと %d 時間 %d 分）・ここまで %.1f km\n", odo.remainKm, odo.kmh, hh, mm, odo.doneKm);
+}
+
+void odoBegin() {
+  odoActive = true;
+  fixedKmh = odo.kmh;
+  setMode(M_SEND);
+  ledMode = LED_BUSY;
+  odoLastMs = odoSaveMs = millis();
+  odoSpd0 = spdCount;
+}
+
+void odoEnd(const char* why) {
+  double done = odo.doneKm;
+  odoActive = false;
+  odoSave();
+  fixedKmh = 0;
+  setMode(cfg.autorun ? M_RUN : M_IDLE);
+  if (why) Serial.printf("\nodo：%s（ここまで %.1f km 送った）\n", why, done);
+  else Serial.printf("\nodo：終わり（%.1f km 送った）。メーターの距離を見て、足りなければ odoadd で足す\n", done);
+}
+
+void odoTick() {
+  if (!odoActive) return;
+  uint32_t now = millis();
+  uint32_t dt = now - odoLastMs;
+  odoLastMs = now;
+  if (spdCount - odoSpd0 >= 3) {             // 車が動いた。メーターに嘘の車速を出さない
+    odoEnd("車速センサーにパルスが来た（車が動いた）のでやめた");
+    return;
+  }
+  fixedKmh = odo.kmh;
+  ledMode = LED_BUSY;
+  double d = (double)odo.kmh * dt / 3600000.0;
+  odo.doneKm += d;
+  odo.remainKm -= d;
+  if (odo.remainKm <= 0) {
+    odoEnd(nullptr);
+    return;
+  }
+  if (now - odoSaveMs >= 60000) {
+    odoSaveMs = now;
+    odoSave();
+    odoPrintLeft();
+  }
+}
+
+void doOdoTest(float kmh) {
+  Mode keep = mode;
+  float keepK = fixedKmh;
+  fixedKmh = kmh;
+  setMode(M_SEND);
+  Serial.printf("%.0f km/h を 60 秒だけ送ります（何か送ると中止）。先にトリップ（0.1km まで出る方）をメモ\n", kmh);
+  bool ok = runFor(60000);
+  fixedKmh = keepK;
+  setMode(keep);
+  if (!ok) { Serial.println("中止しました"); return; }
+  Serial.printf("終わり。トリップが %.1f km 進んでいれば、この速さで odoadd が使える\n", kmh / 60.0f);
+  Serial.println("少なかったら、メーターがその速さを数えていない。odotest 199 など遅くして試す");
+}
+
 void doListen(uint32_t ms) {
   nStats = 0;
   statOn = true;
@@ -1005,8 +1115,42 @@ void handle(String s) {
   String a1 = n >= 2 ? String(tok[1]) : String("");
   a1.toLowerCase();
 
+  if (odoActive && !(c == "help" || c == "?" || c == "st" || c == "odo" || c == "odostop")) {
+    Serial.println("odo で距離計を進めている途中。st・odo・odostop だけ使える（odostop でやめてから）");
+    return;
+  }
   if (c == "help" || c == "?") printHelp();
   else if (c == "st") printStatus();
+  else if (c == "odo") {
+    if (odoActive) odoPrintLeft();
+    else Serial.println("odo：何もしていない（odoadd 1234 199 で始める）");
+  }
+  else if (c == "odostop") {
+    if (odoActive) odoEnd("やめた");
+    else Serial.println("odo：何もしていない");
+  }
+  else if (c == "odotest") {
+    float k = n >= 2 ? atof(tok[1]) : 199.0f;
+    if (k < 10 || k > 650) { Serial.println("odotest 10〜650（km/h）"); return; }
+    doOdoTest(k);
+  }
+  else if (c == "odoadd") {
+    if (n < 2) { Serial.println("odoadd 1234 199（進める km と、送る km/h）"); return; }
+    double km = atof(tok[1]);
+    float k = n >= 3 ? atof(tok[2]) : 199.0f;
+    if (km < 0.1 || km > 999999) { Serial.println("進める km は 0.1〜999999"); return; }
+    if (k < 10 || k > 650) { Serial.println("送る速さは 10〜650 km/h"); return; }
+    odo.magic = ODO_MAGIC;
+    odo.remainKm = km;
+    odo.doneKm = 0;
+    odo.kmh = k;
+    odoBegin();
+    odoSave();
+    Serial.printf("odo：距離計を %.1f km 進めます（%.0f km/h）。終わると自動で止まる\n", km, k);
+    odoPrintLeft();
+    Serial.println("電源が切れても、次に電源が入ったら続きから。スマホを外して J1 に 12V を入れても続く");
+    Serial.println("車速センサーにパルスが来たら（車が動いたら）自動でやめる。やめる時は odostop");
+  }
   else if (c == "ids") printIds();
   else if (c == "run") {
     cfg.autorun = 1;
@@ -1197,6 +1341,12 @@ void setup() {
   setMode(cfg.autorun ? M_RUN : M_IDLE);
   Serial.printf("\nMollet Xi メーター変換器 %s（LA300S の記録 36 種類）\n", FW_VER);
   Serial.println(cfg.autorun ? "変換で動いています（st で状態、help で一覧）" : "待機中（run で変換）");
+  odoLoad();
+  if (odoActive) {
+    odoBegin();
+    Serial.println("odo：前の続きから距離計を進めます（odostop でやめる）");
+    odoPrintLeft();
+  }
 }
 
 void loop() {
