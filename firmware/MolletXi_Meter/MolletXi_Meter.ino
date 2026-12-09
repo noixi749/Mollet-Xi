@@ -10,7 +10,8 @@
               つながっていると思うので、警告灯を点けない
     ・スモール（2.5.1）線は読まない。tail on でメーターを夜の明るさ（0x080 と 0x04A のスモールの印を立てる）、
               tail off で昼の明るさ（最初は off）。どちらも覚えておく
-    ・シフト  L500V の P・R・N・D の線 → 0x05A（メーターのシフト表示）。つながなければ表示なし
+    ・シフト  0x05A（メーターのシフト表示）。最初は速度で（2.5.2）：電源を入れたら P、走り出したら（2 km/h 以上）D、
+              止まったら（0 km/h が 1 秒）N。R は分からない。P・R・N・D の線をつなぐ時は shift auto
     ・メーター自身が出している ID は、聞こえたら自動で送るのをやめる（覚えておく）
     ・タコ（2.1）プラグコードに巻いた線の火花 → 回転数。tachoid で選んだ車速の ID だけに
               「回転 ÷ 100」を入れると、メーターのでかい数字が回転になる（68 ＝ 6800 回転）。
@@ -67,7 +68,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.1"
+#define FW_VER "2.5.2"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -271,7 +272,7 @@ struct Config {
   uint16_t spdoPpk;       // メーター 10番の 1km あたりのパルス数
   float    adj;           // 車速の補正 %
   uint8_t  tailMode;      // 1 tail on（夜の明るさ）、2 tail off（昼）。線は 2.4 から読まない
-  uint8_t  shiftMode;     // 0 出さない（00）、1 線で、2 固定
+  uint8_t  shiftMode;     // 0 速度で（2.5.2 から・最初）、1 線で、2 固定、4 出さない（00）
   uint8_t  shiftFixed;    // 固定の時の値
   uint8_t  shiftOther;    // 線の時、P・R・N・D どれも来ない（2・L）時の値
   uint8_t  nOwn;          // メーター自身が出している ID（自動で覚える）
@@ -497,11 +498,15 @@ void readInputs() {
 bool tailOn() { return cfg.tailMode == 1; }
 
 int shiftTest = -1;    // shifttest の間だけ使う値
+// 速度でシフト表示（2.5.2）：電源を入れたら P、走り出したら D、止まったら N（下の kmhShiftTick）
+uint8_t kmhShift = 0x80;
+uint32_t kmhZeroSince = 0;
 
 uint8_t shiftCode() {
   if (shiftTest >= 0) return (uint8_t)shiftTest;
-  if (cfg.shiftMode == 0) return 0x00;
+  if (cfg.shiftMode == 4) return 0x00;
   if (cfg.shiftMode == 2) return cfg.shiftFixed;
+  if (cfg.shiftMode != 1) return kmhShift;          // 0：速度で
   int on = -1, cnt = 0;
   for (int i = 0; i < 4; i++) if (dbSft[i].state) { on = i; cnt++; }
   if (cnt == 1) lastShift = SFT_CODE[on];
@@ -640,6 +645,23 @@ float curKmh() {
   return 0;
 }
 
+// 速度でシフト表示：2 km/h 以上で D。D のあと 0 km/h（0.5 未満）が 1 秒続いたら N。P は電源を入れた時だけ
+void kmhShiftTick() {
+  float k = curKmh();
+  if (k >= 2.0f) {
+    kmhShift = 0x10;
+    kmhZeroSince = 0;
+  } else if (k < 0.5f) {
+    if (kmhShift == 0x10) {
+      uint32_t ms = millis();
+      if (!kmhZeroSince) kmhZeroSince = ms | 1;
+      else if (ms - kmhZeroSince >= 1000) { kmhShift = 0x20; kmhZeroSince = 0; }
+    }
+  } else {
+    kmhZeroSince = 0;                                // 0.5〜2 km/h はそのまま
+  }
+}
+
 void buildFrame(int i, float kmh, uint8_t* d) {
   const Msg& m = TABLE[i];
   memset(d, 0, 8);
@@ -762,6 +784,7 @@ void rxDrain() {
 void tick() {
   readInputs();
   odoTick();
+  kmhShiftTick();
   txTick();
   rxDrain();
   canService();
@@ -832,7 +855,7 @@ void printStatus() {
     for (int i = 0; i < 4; i++) Con.printf(" %s=%s", SFT_NAME[i], dbSft[i].state ? "入" : "-");
     Con.printf("  どれも無い時 %02X\n", cfg.shiftOther);
   } else {
-    Con.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 0 ? "出さない" : "固定");
+    Con.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 4 ? "出さない" : cfg.shiftMode == 2 ? "固定" : "速度で（電源を入れたら P・走ると D・止まると N）");
   }
   int sending = 0;
   for (int i = 0; i < NMSG; i++) if (!isOwn[i] && !isSkip[i]) sending++;
@@ -873,7 +896,8 @@ void printHelp() {
   Con.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
   Con.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
   Con.println("tail on         メーターを夜の明るさに（スモール点灯の印）。tail off で昼に戻す。覚えておく");
-  Con.println("shift off       シフト表示を出さない（最初はこれ）");
+  Con.println("shift kmh       シフト表示を速度で：電源を入れたら P、走ると D、止まると N（最初はこれ）");
+  Con.println("shift off       シフト表示を出さない");
   Con.println("shift auto      シフト表示を P・R・N・D の線で");
   Con.println("shift d         シフト表示を固定（p r n d か 16進の値）");
   Con.println("shiftother 10   線の時、P・R・N・D どれも来ない時（2・L）の値。00＝表示なし、10＝D");
@@ -1395,16 +1419,17 @@ void handle(String s) {
     Con.println(tailOn() ? "スモール点灯：メーターは夜の明るさ（tail off で昼に戻す）" : "スモール消灯：メーターは昼の明るさ（tail on で夜の明るさ）");
   }
   else if (c == "shift" && n >= 2) {
-    if (a1 == "off") cfg.shiftMode = 0;
+    if (a1 == "off") cfg.shiftMode = 4;
     else if (a1 == "auto" || a1 == "pin") cfg.shiftMode = 1;
+    else if (a1 == "kmh" || a1 == "speed") cfg.shiftMode = 0;
     else {
       uint8_t v;
-      if (!parseShift(tok[1], &v)) { Con.println("shift off / auto / p r n d / 16進の値"); return; }
+      if (!parseShift(tok[1], &v)) { Con.println("shift kmh / off / auto / p r n d / 16進の値"); return; }
       cfg.shiftMode = 2;
       cfg.shiftFixed = v;
     }
     saveCfg();
-    Con.printf("シフト表示：%s\n", cfg.shiftMode == 0 ? "出さない" : cfg.shiftMode == 1 ? "線で" : shiftName(cfg.shiftFixed));
+    Con.printf("シフト表示：%s\n", cfg.shiftMode == 4 ? "出さない" : cfg.shiftMode == 1 ? "線で" : cfg.shiftMode == 2 ? shiftName(cfg.shiftFixed) : "速度で（電源を入れたら P・走ると D・止まると N）");
   }
   else if (c == "shiftother" && n >= 2) {
     uint8_t v;
@@ -1571,6 +1596,8 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_RPM), isrRpm, FALLING);
   loadCfg();
   loadBt();
+  kmhShift = 0x80;           // 電源を入れたら P
+  kmhZeroSince = 0;
   canBegin(cfg.kbps);
   // メーターは電源が入ってすぐ周りを探すので、待たずにすぐ流し始める
   setMode(cfg.autorun ? M_RUN : M_IDLE);
