@@ -42,12 +42,12 @@ jobs:
           arduino-cli core update-index --additional-urls "$ESP32_URL"
           arduino-cli core install "$CORE" --additional-urls "$ESP32_URL"
 
-      - name: コンパイル（ESP32 Dev Module）
+      - name: コンパイル（ESP32 Dev Module・Minimal SPIFFS：アプリ 1.9MB × 2、Bluetooth で書き込める）
         id: build
         run: |
           mkdir -p out
           set -o pipefail
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default \
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs --warnings default \
             --additional-urls "$ESP32_URL" --output-dir out firmware/MolletXi_Meter 2>&1 | tee out/compile.log
 
       - name: まとめる

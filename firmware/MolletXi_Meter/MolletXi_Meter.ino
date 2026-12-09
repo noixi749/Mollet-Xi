@@ -1,5 +1,5 @@
 /*
-  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.4
+  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.5
   ----------------------------------------------------------------------
   役目：L500V にミライース（LA300S）のメーターを付けるため、
         LA300S の車のコンピュータ（エンジン・CVT・ABS など）の代わりに CAN を流す。
@@ -20,6 +20,9 @@
     ・距離計を進める（2.3）付け替えたメーターの距離を、車の本当の距離に合わせる。机の上で
               速い車速を流して、決めた km だけ進めたら自動で止まる（odoadd）。電源が切れても続きから。
               車速センサーにパルスが来たら（車が動いたら）すぐやめる。進めるだけで、戻すことはできない
+    ・Bluetooth（2.5）スマホから「MolletXi-Meter」に Bluetooth（SPP）でつなぐと、USB と同じコマンドが使える。
+              書き込む君の「Bluetooth で書き込む」で、USB を挿さずにファームを入れ替えられる（ota）。
+              2.4 以前からの最初の 1 回だけは USB で書く
 
   元にした記録：2026-12-05 LA300S 実車（500kbps・11bit・36 種類・約 1,230 件/秒）
     車速   0x080 D0-1（上位が先）× 0.01 km/h、20ms ごと。021 D1-2・052 D4-5 も同じ値
@@ -52,16 +55,20 @@
     ※ 足を変える時は下の PIN_ の数字を変える。入力はどれも「GND に落ちたら入」（中で 3V3 に引き上げ）
 
   Arduino IDE の設定（ツール）
-    ボード：esp32 → ESP32 Dev Module（ほかはそのまま）
-    ライブラリ：いらない（TWAI と Preferences は最初から入っている）
+    ボード：esp32 → ESP32 Dev Module
+    Partition Scheme：Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)（2.5 から。Bluetooth で大きいので）
+    ライブラリ：いらない（TWAI・Preferences・BluetoothSerial・Update は最初から入っている）
   シリアルモニタ：115200bps、改行は「LF」か「CRおよびLF」。help で一覧が出る。
 */
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <Update.h>
+#include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.4.0"
+#define FW_VER "2.5.0"
+#define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
 static const gpio_num_t PIN_CAN_TX = GPIO_NUM_25;
@@ -155,6 +162,97 @@ OdoJob odo = {0, 0, 0, 0};
 bool odoActive = false;
 uint32_t odoLastMs = 0, odoSaveMs = 0, odoSpd0 = 0;
 void odoTick();
+
+// ---------------------------------------------------------------- Bluetooth（2.5）
+// スマホから Bluetooth（SPP）で「MolletXi-Meter」につなぐと、USB のモニタと同じコマンドが使える。
+// 表示は USB と Bluetooth の両方に出る。書き込む君の「Bluetooth で書き込む」は ota で新しいファームを受け取る
+BluetoothSerial SerialBT;
+volatile bool btReady = false;      // Bluetooth が動いている
+volatile bool btStarting = false;   // 動かし始めている途中
+bool btOff = false;                 // bt off で止めた（保存。次に電源を入れても止めたまま）
+bool cmdFromBt = false;             // 今のコマンドは Bluetooth から来た
+uint32_t btMuteUntil = 0;           // スマホが受け取っていない時、しばらく Bluetooth に出さない
+
+// Bluetooth で来た字：Bluetooth の仕事（core 0）が入れて、loop（core 1）が取り出す
+static const uint32_t BTQ = 16384;
+uint8_t btq[BTQ];
+volatile uint32_t btqHead = 0, btqTail = 0, btqLost = 0;
+portMUX_TYPE btqMux = portMUX_INITIALIZER_UNLOCKED;
+
+void btOnData(const uint8_t* b, size_t n) {
+  portENTER_CRITICAL(&btqMux);
+  for (size_t i = 0; i < n; i++) {
+    uint32_t nh = (btqHead + 1) % BTQ;
+    if (nh == btqTail) { btqLost += n - i; break; }
+    btq[btqHead] = b[i];
+    btqHead = nh;
+  }
+  portEXIT_CRITICAL(&btqMux);
+}
+
+size_t btReadBytes(uint8_t* dst, size_t max) {
+  size_t k = 0;
+  portENTER_CRITICAL(&btqMux);
+  while (k < max && btqTail != btqHead) {
+    dst[k++] = btq[btqTail];
+    btqTail = (btqTail + 1) % BTQ;
+  }
+  portEXIT_CRITICAL(&btqMux);
+  return k;
+}
+
+bool btHasClient() { return btReady && SerialBT.hasClient(); }
+
+const char* btStateText() {
+  if (btOff) return "止めている（bt on で動かす）";
+  if (!btReady) return "動き出すところ";
+  return SerialBT.hasClient() ? BT_NAME "・スマホとつながっている" : BT_NAME "・待っている（スマホからつなぐ）";
+}
+
+// 表示：USB と Bluetooth の両方に出す。Bluetooth には 1 行ずつまとめて送る
+class Console : public Print {
+ public:
+  using Print::write;
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  size_t write(const uint8_t* b, size_t len) override {
+    Serial.write(b, len);
+    if (btHasClient()) {
+      for (size_t i = 0; i < len; i++) {
+        bb[bn++] = b[i];
+        if (b[i] == '\n' || bn == sizeof(bb)) flushBt();
+      }
+    }
+    return len;
+  }
+  void flushBt() {
+    if (bn && btHasClient() && (int32_t)(millis() - btMuteUntil) >= 0) {
+      uint32_t t0 = millis();
+      SerialBT.write(bb, bn);
+      if (millis() - t0 > 100) btMuteUntil = millis() + 5000;   // 受け取っていない：5 秒出さない（CAN を止めない）
+    }
+    bn = 0;
+  }
+ private:
+  uint8_t bb[256];
+  size_t bn = 0;
+};
+Console Con;
+
+void btInitTask(void*) {
+  SerialBT.onData(btOnData);
+  bool ok = SerialBT.begin(BT_NAME, false, true);    // Classic だけ（BLE は使わない）
+  if (ok && btOff) { SerialBT.end(); ok = false; }    // 動き出す間に bt off された
+  btReady = ok;
+  btStarting = false;
+  vTaskDelete(NULL);
+}
+
+// Bluetooth は別の仕事（core 0）で動かし始める。loop は待たずに CAN を流し続ける
+void btStart() {
+  if (btReady || btStarting || btOff) return;
+  btStarting = true;
+  if (xTaskCreatePinnedToCore(btInitTask, "btinit", 6144, NULL, 1, NULL, 0) != pdPASS) btStarting = false;
+}
 
 int findMsg(uint16_t id) {
   for (int i = 0; i < NMSG; i++) if (TABLE[i].id == id) return i;
@@ -451,12 +549,12 @@ bool canBegin(uint16_t kbps) {
   else if (kbps == 1000) t = &T1M;
   twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
   if (twai_driver_install(&g, t, &f) != ESP_OK) {
-    Serial.println("!! CAN の準備に失敗（ピンの設定を確認）");
+    Con.println("!! CAN の準備に失敗（ピンの設定を確認）");
     return false;
   }
   if (twai_start() != ESP_OK) {
     twai_driver_uninstall();
-    Serial.println("!! CAN を始められない");
+    Con.println("!! CAN を始められない");
     return false;
   }
   canOn = true;
@@ -638,7 +736,7 @@ void rxDrain() {
     if (i >= 0 && !isOwn[i]) {          // こちらも送っている ID をメーターが出している → こちらはやめる
       isOwn[i] = true;
       if (listAdd(cfg.own, &cfg.nOwn, id)) saveCfg();
-      Serial.printf("  メーターが自分で出している ID を見つけた：%03X（これは送らないようにした）\n", id);
+      Con.printf("  メーターが自分で出している ID を見つけた：%03X（これは送らないようにした）\n", id);
     }
     if (statOn) {
       IdStat* s = nullptr;
@@ -668,9 +766,12 @@ void tick() {
 }
 
 bool userAbort() {
-  if (!Serial.available()) return false;
-  while (Serial.available()) Serial.read();
-  return true;
+  bool hit = false;
+  while (Serial.available()) { Serial.read(); hit = true; }
+  uint8_t tmp[32];
+  while (btReadBytes(tmp, sizeof tmp)) hit = true;   // Bluetooth から何か来ても止める
+  Con.flushBt();
+  return hit;
 }
 
 // ms のあいだ普段どおり動かす（何か送られたら false）
@@ -704,96 +805,99 @@ const char* shiftName(uint8_t c) {
 
 void printStatus() {
   const char* mn[] = {"待機（何も送らない）", "変換", "固定速度"};
-  Serial.printf("\n[Mollet Xi メーター変換器 %s]\n", FW_VER);
-  Serial.printf("  モード      ：%s%s\n", mn[mode], cfg.autorun ? "（電源オンで変換）" : "");
-  Serial.printf("  CAN         ：%u kbps  %s\n", cfg.kbps, canOn ? "送受信" : "止まっている");
-  Serial.printf("  車速        ：%.1f km/h を送信中\n", curKmh());
-  if (odoActive) Serial.printf("  距離計      ：odo で進めている途中（あと %.1f km・%.0f km/h）\n", odo.remainKm, odo.kmh);
-  Serial.printf("  センサー    ：%.1f km/h（1回転 %u パルス、補正 %.1f %%）パルス累計 %lu\n", sensorKmh(), cfg.ppr, cfg.adj,
+  Con.printf("\n[Mollet Xi メーター変換器 %s]\n", FW_VER);
+  Con.printf("  モード      ：%s%s\n", mn[mode], cfg.autorun ? "（電源オンで変換）" : "");
+  Con.printf("  CAN         ：%u kbps  %s\n", cfg.kbps, canOn ? "送受信" : "止まっている");
+  Con.printf("  車速        ：%.1f km/h を送信中\n", curKmh());
+  if (odoActive) Con.printf("  距離計      ：odo で進めている途中（あと %.1f km・%.0f km/h）\n", odo.remainKm, odo.kmh);
+  Con.printf("  センサー    ：%.1f km/h（1回転 %u パルス、補正 %.1f %%）パルス累計 %lu\n", sensorKmh(), cfg.ppr, cfg.adj,
                 (unsigned long)spdCount);
-  Serial.printf("  10番の読み  ：%.1f km/h（1km %u パルスとして）パルス累計 %lu\n", spdoKmh(), cfg.spdoPpk, (unsigned long)spdoCount);
-  Serial.printf("  回転        ：%.0f rpm（1回転 %.1f 回の火花として）パルス累計 %lu\n", engineRpm(), cfg.rpmPpr10 / 10.0f, (unsigned long)rpmCount);
-  Serial.print("  タコ        ：");
-  if (!cfg.tachoMask) Serial.print("場所が決まっていない（idtest で確かめて tachoid）");
+  Con.printf("  10番の読み  ：%.1f km/h（1km %u パルスとして）パルス累計 %lu\n", spdoKmh(), cfg.spdoPpk, (unsigned long)spdoCount);
+  Con.printf("  回転        ：%.0f rpm（1回転 %.1f 回の火花として）パルス累計 %lu\n", engineRpm(), cfg.rpmPpr10 / 10.0f, (unsigned long)rpmCount);
+  Con.print("  タコ        ：");
+  if (!cfg.tachoMask) Con.print("場所が決まっていない（idtest で確かめて tachoid）");
   else {
-    for (int g = 0; g < 4; g++) if (cfg.tachoMask & (1 << g)) Serial.printf("%03X ", GRP_ID[g]);
-    Serial.print(cfg.tachoMode ? "に回転 ÷ 100 を入れている" : "（tacho on で使う）");
+    for (int g = 0; g < 4; g++) if (cfg.tachoMask & (1 << g)) Con.printf("%03X ", GRP_ID[g]);
+    Con.print(cfg.tachoMode ? "に回転 ÷ 100 を入れている" : "（tacho on で使う）");
   }
-  Serial.println();
-  Serial.println("  スモール    ：消灯（いつも消灯に固定）");
+  Con.println();
+  Con.println("  スモール    ：消灯（いつも消灯に固定）");
+  Con.printf("  Bluetooth   ：%s\n", btStateText());
   uint8_t sc = shiftCode();
   if (cfg.shiftMode == 1) {
-    Serial.printf("  シフト      ：%s（%02X）線で：", shiftName(sc), sc);
-    for (int i = 0; i < 4; i++) Serial.printf(" %s=%s", SFT_NAME[i], dbSft[i].state ? "入" : "-");
-    Serial.printf("  どれも無い時 %02X\n", cfg.shiftOther);
+    Con.printf("  シフト      ：%s（%02X）線で：", shiftName(sc), sc);
+    for (int i = 0; i < 4; i++) Con.printf(" %s=%s", SFT_NAME[i], dbSft[i].state ? "入" : "-");
+    Con.printf("  どれも無い時 %02X\n", cfg.shiftOther);
   } else {
-    Serial.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 0 ? "出さない" : "固定");
+    Con.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 0 ? "出さない" : "固定");
   }
   int sending = 0;
   for (int i = 0; i < NMSG; i++) if (!isOwn[i] && !isSkip[i]) sending++;
-  Serial.printf("  流している  ：%d / %d 種類", sending, NMSG);
+  Con.printf("  流している  ：%d / %d 種類", sending, NMSG);
   if (cfg.nOwn) {
-    Serial.print("　メーター自身：");
-    for (int k = 0; k < cfg.nOwn; k++) Serial.printf(" %03X", cfg.own[k]);
+    Con.print("　メーター自身：");
+    for (int k = 0; k < cfg.nOwn; k++) Con.printf(" %03X", cfg.own[k]);
   }
   if (cfg.nSkip) {
-    Serial.print("　止めた：");
-    for (int k = 0; k < cfg.nSkip; k++) Serial.printf(" %03X", cfg.skip[k]);
+    Con.print("　止めた：");
+    for (int k = 0; k < cfg.nSkip; k++) Con.printf(" %03X", cfg.skip[k]);
   }
-  Serial.println();
-  Serial.printf("  送信        ：成功 %lu  失敗 %lu  受信 %lu\n", (unsigned long)txOk, (unsigned long)txFail, (unsigned long)rxCount);
+  Con.println();
+  Con.printf("  送信        ：成功 %lu  失敗 %lu  受信 %lu\n", (unsigned long)txOk, (unsigned long)txFail, (unsigned long)rxCount);
   if (canOn) {
     twai_status_info_t si;
     if (twai_get_status_info(&si) == ESP_OK) {
       const char* st = si.state == TWAI_STATE_RUNNING ? "正常" : si.state == TWAI_STATE_BUS_OFF ? "バスオフ" : si.state == TWAI_STATE_RECOVERING ? "復帰中" : "停止";
-      Serial.printf("  バス        ：%s（送信エラー %lu、受信エラー %lu）\n", st, (unsigned long)si.tx_error_counter, (unsigned long)si.rx_error_counter);
+      Con.printf("  バス        ：%s（送信エラー %lu、受信エラー %lu）\n", st, (unsigned long)si.tx_error_counter, (unsigned long)si.rx_error_counter);
     }
   }
-  if (txFail > 0 && txOk == 0) Serial.println("  ※送信が全部失敗：メーターの電源（3・5・7番）と CAN の配線を確認");
+  if (txFail > 0 && txOk == 0) Con.println("  ※送信が全部失敗：メーターの電源（3・5・7番）と CAN の配線を確認");
 }
 
 void printIds() {
-  Serial.println("  ID   長さ 間隔ms  状態        送った数");
+  Con.println("  ID   長さ 間隔ms  状態        送った数");
   for (int i = 0; i < NMSG; i++) {
     const char* st = isOwn[i] ? "メーター自身" : isSkip[i] ? "止めた" : hasOvr[i] ? "set で変更中" : "送る";
-    Serial.printf("  %03X  %u   %5u  %-12s %lu\n", TABLE[i].id, TABLE[i].dlc, TABLE[i].per, st, (unsigned long)sentN[i]);
+    Con.printf("  %03X  %u   %5u  %-12s %lu\n", TABLE[i].id, TABLE[i].dlc, TABLE[i].per, st, (unsigned long)sentN[i]);
   }
 }
 
 void printHelp() {
-  Serial.println("\n--- コマンド ---");
-  Serial.println("st              今の状態");
-  Serial.println("run             変換（電源を入れたら自動でこれ）");
-  Serial.println("stop            何も送らない（メーターの警告灯が点くはず）");
-  Serial.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
-  Serial.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
-  Serial.println("shift off       シフト表示を出さない（最初はこれ）");
-  Serial.println("shift auto      シフト表示を P・R・N・D の線で");
-  Serial.println("shift d         シフト表示を固定（p r n d か 16進の値）");
-  Serial.println("shiftother 10   線の時、P・R・N・D どれも来ない時（2・L）の値。00＝表示なし、10＝D");
-  Serial.println("shifttest       シフトの値を 4 秒ずつ順に送る（メーターに何が出るか見る）");
-  Serial.println("idtest          車速の 4 か所を順に試す（でかい数字と距離計がどれを見ているか）");
-  Serial.println("only 080 60     その ID だけ 60 km/h、ほかの 3 か所は 0（only off で戻す）");
-  Serial.println("rpm             回転を 1 秒ごとに 10 回出す（プラグコードの線の確認）");
-  Serial.println("rpmppr 0.5      1 回転の火花の数（プラグコード 1 本・デスビ＝0.5、コイルの線＝1.5）");
-  Serial.println("tachoid 080     でかい数字に回転を出す ID（idtest で分かった物。none で消す）");
-  Serial.println("tacho on        タコを使う（tacho off で車速に戻す）");
-  Serial.println("tachotest       回転を 0→9000→0 と送って、でかい数字を見る（線はいらない）");
-  Serial.println("lcdscan         液晶の IDLE STOP の時間（00:00:00）がどの ID で動くか探す（ID ごと、5 分くらい）");
-  Serial.println("lcdscan 04C     その ID の中を 1 バイトずつ試す");
-  Serial.println("odotest 199     その速さを 60 秒だけ送る（トリップが 199÷60＝3.3 km 進むか見る）");
-  Serial.println("odoadd 1234 199 距離計を 1234 km 進める（199 km/h で。終わると自動で止まる。電源が切れても続きから）");
-  Serial.println("odo / odostop   進め具合を見る／やめる");
-  Serial.println("ids             流している ID の一覧");
-  Serial.println("skip 3D1        その ID を送らない　unskip 3D1／unskip all で戻す");
-  Serial.println("forget          覚えた「メーター自身の ID」を忘れる（メーターを替えた時）");
-  Serial.println("set 045 01 50…  中身を一時的に変える（試す用、電源を切ると戻る）。set 045 off で戻す");
-  Serial.println("listen 3        メーターから来る通信を 3 秒見る");
-  Serial.println("ppr 4           車速センサー 1 回転のパルス数");
-  Serial.println("adj 100         車速の補正 %（メーターが 3% 低く出るなら 103）");
-  Serial.println("spdo 2548       メーター 10番の 1km あたりのパルス数");
-  Serial.println("bitrate 500     CAN の速さ（LA300S のメーターは 500）");
-  Serial.println("reset           設定を最初に戻す");
+  Con.println("\n--- コマンド ---");
+  Con.println("st              今の状態");
+  Con.println("run             変換（電源を入れたら自動でこれ）");
+  Con.println("stop            何も送らない（メーターの警告灯が点くはず）");
+  Con.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
+  Con.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
+  Con.println("shift off       シフト表示を出さない（最初はこれ）");
+  Con.println("shift auto      シフト表示を P・R・N・D の線で");
+  Con.println("shift d         シフト表示を固定（p r n d か 16進の値）");
+  Con.println("shiftother 10   線の時、P・R・N・D どれも来ない時（2・L）の値。00＝表示なし、10＝D");
+  Con.println("shifttest       シフトの値を 4 秒ずつ順に送る（メーターに何が出るか見る）");
+  Con.println("idtest          車速の 4 か所を順に試す（でかい数字と距離計がどれを見ているか）");
+  Con.println("only 080 60     その ID だけ 60 km/h、ほかの 3 か所は 0（only off で戻す）");
+  Con.println("rpm             回転を 1 秒ごとに 10 回出す（プラグコードの線の確認）");
+  Con.println("rpmppr 0.5      1 回転の火花の数（プラグコード 1 本・デスビ＝0.5、コイルの線＝1.5）");
+  Con.println("tachoid 080     でかい数字に回転を出す ID（idtest で分かった物。none で消す）");
+  Con.println("tacho on        タコを使う（tacho off で車速に戻す）");
+  Con.println("tachotest       回転を 0→9000→0 と送って、でかい数字を見る（線はいらない）");
+  Con.println("lcdscan         液晶の IDLE STOP の時間（00:00:00）がどの ID で動くか探す（ID ごと、5 分くらい）");
+  Con.println("lcdscan 04C     その ID の中を 1 バイトずつ試す");
+  Con.println("odotest 199     その速さを 60 秒だけ送る（トリップが 199÷60＝3.3 km 進むか見る）");
+  Con.println("odoadd 1234 199 距離計を 1234 km 進める（199 km/h で。終わると自動で止まる。電源が切れても続きから）");
+  Con.println("odo / odostop   進め具合を見る／やめる");
+  Con.println("ids             流している ID の一覧");
+  Con.println("skip 3D1        その ID を送らない　unskip 3D1／unskip all で戻す");
+  Con.println("forget          覚えた「メーター自身の ID」を忘れる（メーターを替えた時）");
+  Con.println("set 045 01 50…  中身を一時的に変える（試す用、電源を切ると戻る）。set 045 off で戻す");
+  Con.println("listen 3        メーターから来る通信を 3 秒見る");
+  Con.println("ppr 4           車速センサー 1 回転のパルス数");
+  Con.println("adj 100         車速の補正 %（メーターが 3% 低く出るなら 103）");
+  Con.println("spdo 2548       メーター 10番の 1km あたりのパルス数");
+  Con.println("bitrate 500     CAN の速さ（LA300S のメーターは 500）");
+  Con.println("reset           設定を最初に戻す");
+  Con.println("bt              Bluetooth の様子（bt off で止める・bt on で動かす。名前 " BT_NAME "）");
+  Con.println("reboot          ESP32 を再起動する（Bluetooth からのリセット）");
 }
 
 // ---------------------------------------------------------------- 試すためのコマンド
@@ -807,10 +911,10 @@ void doCheck() {
     if (!runFor(3000)) {
       fixedKmh = keepKmh;
       setMode(keep);
-      Serial.println("中止しました");
+      Con.println("中止しました");
       return;
     }
-    Serial.printf("  %3.0f km/h を送信中 → 10番 %.1f km/h（メーターの表示も見て）\n", k, spdoKmh());
+    Con.printf("  %3.0f km/h を送信中 → 10番 %.1f km/h（メーターの表示も見て）\n", k, spdoKmh());
   }
   fixedKmh = keepKmh;
   setMode(keep);
@@ -820,12 +924,12 @@ void doShiftTest() {
   static const uint8_t codes[] = {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01, 0x00};
   Mode keep = mode;
   if (mode == M_IDLE) setMode(M_RUN);
-  Serial.println("シフトの値を 4 秒ずつ送ります。メーターに何が出たかメモする（何か送ると中止）");
+  Con.println("シフトの値を 4 秒ずつ送ります。メーターに何が出たかメモする（何か送ると中止）");
   for (uint8_t c : codes) {
     shiftTest = c;
-    Serial.printf("  %02X を送信中（記録では %s）\n", c, shiftName(c));
+    Con.printf("  %02X を送信中（記録では %s）\n", c, shiftName(c));
     if (!runFor(4000)) {
-      Serial.println("中止しました");
+      Con.println("中止しました");
       break;
     }
   }
@@ -836,13 +940,13 @@ void doShiftTest() {
 // 4 か所を順に試す。でかい数字と、トリップ（0.1km）がどれで動くかを見る
 bool idStep(const char* title, const float* v, uint32_t ms) {
   for (int g = 0; g < 4; g++) grpOvr[g] = v[g];
-  Serial.printf("\n%s\n   ", title);
-  for (int g = 0; g < 4; g++) Serial.printf(" %03X=%.0f", GRP_ID[g], v[g]);
-  Serial.println(" km/h");
+  Con.printf("\n%s\n   ", title);
+  for (int g = 0; g < 4; g++) Con.printf(" %03X=%.0f", GRP_ID[g], v[g]);
+  Con.println(" km/h");
   uint32_t t0 = millis();
   while (millis() - t0 < ms) {
     if (!runFor(10000 < ms - (millis() - t0) ? 10000 : ms - (millis() - t0))) return false;
-    Serial.printf("    %2lu 秒  10番の読み %.1f km/h\n", (unsigned long)((millis() - t0) / 1000), spdoKmh());
+    Con.printf("    %2lu 秒  10番の読み %.1f km/h\n", (unsigned long)((millis() - t0) / 1000), spdoKmh());
   }
   return true;
 }
@@ -850,11 +954,11 @@ bool idStep(const char* title, const float* v, uint32_t ms) {
 void doIdTest() {
   Mode keep = mode;
   if (mode == M_IDLE) setMode(M_RUN);
-  Serial.println("車速を入れている 4 か所を順に試します（全部で 3 分半。何か送ると中止）");
-  Serial.println("先にメーターの右のノブでトリップ（0.1km まで出る方）にして、数字をメモしておく。");
-  Serial.println("各ステップで「でかい数字」「トリップがいくつ進んだか」「点いた警告灯」をメモする。");
-  Serial.println("※ 本体の距離計も最大 3 km ちょっと進みます");
-  Serial.println("  1/5 のトリップの進みで分かる：0.3 km＝080、0.7 km＝021、1.0 km＝052、1.3 km＝055");
+  Con.println("車速を入れている 4 か所を順に試します（全部で 3 分半。何か送ると中止）");
+  Con.println("先にメーターの右のノブでトリップ（0.1km まで出る方）にして、数字をメモしておく。");
+  Con.println("各ステップで「でかい数字」「トリップがいくつ進んだか」「点いた警告灯」をメモする。");
+  Con.println("※ 本体の距離計も最大 3 km ちょっと進みます");
+  Con.println("  1/5 のトリップの進みで分かる：0.3 km＝080、0.7 km＝021、1.0 km＝052、1.3 km＝055");
   static const float all[4] = {20, 40, 60, 80};
   bool ok = idStep("[1/5] 4 か所に別々の速さ（60 秒）。でかい数字はどれになった？トリップは何 km 進んだ？", all, 60000);
   for (int g = 0; ok && g < 4; g++) {
@@ -866,32 +970,32 @@ void doIdTest() {
   }
   for (int g = 0; g < 4; g++) grpOvr[g] = -1;
   setMode(keep);
-  if (!ok) { Serial.println("中止しました"); return; }
-  Serial.println("\n終わり。メモした「でかい数字・トリップの進み・警告灯」と、上の 10番の読みを Claude に送って。");
-  Serial.println("でかい数字だけが動いて、トリップが進まない ID があれば、それがタコに使える（tachoid）。");
+  if (!ok) { Con.println("中止しました"); return; }
+  Con.println("\n終わり。メモした「でかい数字・トリップの進み・警告灯」と、上の 10番の読みを Claude に送って。");
+  Con.println("でかい数字だけが動いて、トリップが進まない ID があれば、それがタコに使える（tachoid）。");
 }
 
 void doRpm() {
-  Serial.printf("回転を 1 秒ごとに 10 回（1 回転 %.1f 回の火花として。何か送ると中止）\n", cfg.rpmPpr10 / 10.0f);
+  Con.printf("回転を 1 秒ごとに 10 回（1 回転 %.1f 回の火花として。何か送ると中止）\n", cfg.rpmPpr10 / 10.0f);
   for (int i = 0; i < 10; i++) {
     uint32_t c0 = rpmCount;
-    if (!runFor(1000)) { Serial.println("中止しました"); return; }
-    Serial.printf("  %5.0f rpm   1 秒の火花 %lu 回\n", engineRpm(), (unsigned long)(rpmCount - c0));
+    if (!runFor(1000)) { Con.println("中止しました"); return; }
+    Con.printf("  %5.0f rpm   1 秒の火花 %lu 回\n", engineRpm(), (unsigned long)(rpmCount - c0));
   }
-  Serial.println("アイドリングで 2 倍・半分に出る時は rpmppr を変える。ばらつく時はプラグコードに巻く数を 1 回ずつ変える。");
+  Con.println("アイドリングで 2 倍・半分に出る時は rpmppr を変える。ばらつく時はプラグコードに巻く数を 1 回ずつ変える。");
 }
 
 void doTachoTest() {
-  if (!cfg.tachoMask) { Serial.println("先に idtest で確かめて、tachoid で場所を決める"); return; }
+  if (!cfg.tachoMask) { Con.println("先に idtest で確かめて、tachoid で場所を決める"); return; }
   Mode keep = mode;
   if (mode == M_IDLE) setMode(M_RUN);
-  Serial.println("回転を 0→9000→0 と送ります（1 秒ずつ）。でかい数字が 0→90→0 になり、トリップが進まなければ OK");
+  Con.println("回転を 0→9000→0 と送ります（1 秒ずつ）。でかい数字が 0→90→0 になり、トリップが進まなければ OK");
   bool ok = true;
-  for (int r = 0; ok && r <= 9000; r += 500) { rpmTest = r; Serial.printf("  %4d rpm → %2d\n", r, r / 100); ok = runFor(1000); }
-  for (int r = 8500; ok && r >= 0; r -= 500) { rpmTest = r; Serial.printf("  %4d rpm → %2d\n", r, r / 100); ok = runFor(1000); }
+  for (int r = 0; ok && r <= 9000; r += 500) { rpmTest = r; Con.printf("  %4d rpm → %2d\n", r, r / 100); ok = runFor(1000); }
+  for (int r = 8500; ok && r >= 0; r -= 500) { rpmTest = r; Con.printf("  %4d rpm → %2d\n", r, r / 100); ok = runFor(1000); }
   rpmTest = -1;
   setMode(keep);
-  Serial.println(ok ? "終わり" : "中止しました");
+  Con.println(ok ? "終わり" : "中止しました");
 }
 
 // ---------------------------------------------------------------- 液晶の IDLE STOP の時間を探す
@@ -923,25 +1027,25 @@ bool lcdRestore(int i, uint32_t ms) {
 
 // 1 か所を試す：12 を 3 秒 → FF を 3 秒 → 元に戻して 2 秒
 bool lcdTry(int i, int byteIdx, const char* title) {
-  Serial.printf("%s  12 …", title);
+  Con.printf("%s  12 …", title);
   bool ok = lcdPhase(i, 0x12, byteIdx, 3000);
   if (ok) {
-    Serial.print(" FF …");
+    Con.print(" FF …");
     ok = lcdPhase(i, 0xFF, byteIdx, 3000);
   }
-  if (ok) Serial.print(" 戻す");
+  if (ok) Con.print(" 戻す");
   bool ok2 = lcdRestore(i, ok ? 2000 : 100);
-  Serial.println();
+  Con.println();
   return ok && ok2;
 }
 
 void doLcdScan(int only) {
   Mode keep = mode;
   if (mode == M_IDLE) setMode(M_RUN);
-  Serial.println("液晶の IDLE STOP の時間（00:00:00）がどこから来ているか探します（何か送ると中止）");
-  Serial.println("先にメーターの右のノブで「IDLE STOP」の表示にしておく。");
-  Serial.println("1 つずつ中身を 12 → FF → 元 と変えます。時間の数字が変わった番号と、その時の数字をメモ。");
-  Serial.println("警告灯が点くのは気にしなくていい（元に戻すと消える）。距離計の ID（080・021・052・055）は触らない。");
+  Con.println("液晶の IDLE STOP の時間（00:00:00）がどこから来ているか探します（何か送ると中止）");
+  Con.println("先にメーターの右のノブで「IDLE STOP」の表示にしておく。");
+  Con.println("1 つずつ中身を 12 → FF → 元 と変えます。時間の数字が変わった番号と、その時の数字をメモ。");
+  Con.println("警告灯が点くのは気にしなくていい（元に戻すと消える）。距離計の ID（080・021・052・055）は触らない。");
   bool ok = true;
   if (only < 0) {
     int total = 0, no = 0;
@@ -952,7 +1056,7 @@ void doLcdScan(int only) {
       snprintf(t, sizeof t, "  %2d/%d  %03X", ++no, total, TABLE[i].id);
       ok = lcdTry(i, -1, t);
     }
-    if (ok) Serial.println("終わり。時間の数字が変わった番号（と ID）を Claude に。どれでも変わらなければ、それも教えて。");
+    if (ok) Con.println("終わり。時間の数字が変わった番号（と ID）を Claude に。どれでも変わらなければ、それも教えて。");
   } else {
     const Msg& m = TABLE[only];
     int n = m.cs ? m.dlc - 1 : m.dlc;
@@ -961,9 +1065,9 @@ void doLcdScan(int only) {
       snprintf(t, sizeof t, "  %d/%d  %03X の D%d", k + 1, n, m.id, k);
       ok = lcdTry(only, k, t);
     }
-    if (ok) Serial.println("終わり。時間の数字が変わった D の番号と、12 と FF の時の数字を Claude に。");
+    if (ok) Con.println("終わり。時間の数字が変わった D の番号と、12 と FF の時の数字を Claude に。");
   }
-  if (!ok) Serial.println("中止しました（元に戻した）");
+  if (!ok) Con.println("中止しました（元に戻した）");
   setMode(keep);
 }
 
@@ -996,7 +1100,7 @@ void odoPrintLeft() {
   double h = odo.remainKm / odo.kmh;
   int hh = (int)h, mm = (int)((h - hh) * 60 + 0.5);
   if (mm == 60) { hh++; mm = 0; }
-  Serial.printf("odo：あと %.1f km（%.0f km/h で あと %d 時間 %d 分）・ここまで %.1f km\n", odo.remainKm, odo.kmh, hh, mm, odo.doneKm);
+  Con.printf("odo：あと %.1f km（%.0f km/h で あと %d 時間 %d 分）・ここまで %.1f km\n", odo.remainKm, odo.kmh, hh, mm, odo.doneKm);
 }
 
 void odoBegin() {
@@ -1014,8 +1118,8 @@ void odoEnd(const char* why) {
   odoSave();
   fixedKmh = 0;
   setMode(cfg.autorun ? M_RUN : M_IDLE);
-  if (why) Serial.printf("\nodo：%s（ここまで %.1f km 送った）\n", why, done);
-  else Serial.printf("\nodo：終わり（%.1f km 送った）。メーターの距離を見て、足りなければ odoadd で足す\n", done);
+  if (why) Con.printf("\nodo：%s（ここまで %.1f km 送った）\n", why, done);
+  else Con.printf("\nodo：終わり（%.1f km 送った）。メーターの距離を見て、足りなければ odoadd で足す\n", done);
 }
 
 void odoTick() {
@@ -1048,13 +1152,13 @@ void doOdoTest(float kmh) {
   float keepK = fixedKmh;
   fixedKmh = kmh;
   setMode(M_SEND);
-  Serial.printf("%.0f km/h を 60 秒だけ送ります（何か送ると中止）。先にトリップ（0.1km まで出る方）をメモ\n", kmh);
+  Con.printf("%.0f km/h を 60 秒だけ送ります（何か送ると中止）。先にトリップ（0.1km まで出る方）をメモ\n", kmh);
   bool ok = runFor(60000);
   fixedKmh = keepK;
   setMode(keep);
-  if (!ok) { Serial.println("中止しました"); return; }
-  Serial.printf("終わり。トリップが %.1f km 進んでいれば、この速さで odoadd が使える\n", kmh / 60.0f);
-  Serial.println("少なかったら、メーターがその速さを数えていない。odotest 199 など遅くして試す");
+  if (!ok) { Con.println("中止しました"); return; }
+  Con.printf("終わり。トリップが %.1f km 進んでいれば、この速さで odoadd が使える\n", kmh / 60.0f);
+  Con.println("少なかったら、メーターがその速さを数えていない。odotest 199 など遅くして試す");
 }
 
 void doListen(uint32_t ms) {
@@ -1062,13 +1166,13 @@ void doListen(uint32_t ms) {
   statOn = true;
   bool ok = runFor(ms);
   statOn = false;
-  Serial.printf("メーターから来た通信（%lu ms、%d 種類）%s\n", (unsigned long)ms, nStats, ok ? "" : "（途中で止めた）");
+  Con.printf("メーターから来た通信（%lu ms、%d 種類）%s\n", (unsigned long)ms, nStats, ok ? "" : "（途中で止めた）");
   for (int i = 0; i < nStats; i++) {
-    Serial.printf("  %03X  %4lu 回  ", stats[i].id, (unsigned long)stats[i].n);
-    for (int j = 0; j < stats[i].dlc && j < 8; j++) Serial.printf(" %02X", stats[i].d[j]);
-    Serial.println();
+    Con.printf("  %03X  %4lu 回  ", stats[i].id, (unsigned long)stats[i].n);
+    for (int j = 0; j < stats[i].dlc && j < 8; j++) Con.printf(" %02X", stats[i].d[j]);
+    Con.println();
   }
-  if (nStats == 0) Serial.println("  何も来ない（メーターが何も出していないか、電源・CAN の配線）");
+  if (nStats == 0) Con.println("  何も来ない（メーターが何も出していないか、電源・CAN の配線）");
 }
 
 // ---------------------------------------------------------------- コマンド
@@ -1090,10 +1194,102 @@ bool parseShift(const char* s, uint8_t* out) {
   return true;
 }
 
+// ---------------------------------------------------------------- Bluetooth：保存・書き込み（2.5）
+void loadBt() {
+  btOff = false;
+  if (prefs.begin("mxmeter2", true)) {
+    uint8_t v = 0;
+    if (prefs.getBytesLength("bt") == 1) prefs.getBytes("bt", &v, 1);
+    btOff = v == 1;
+    prefs.end();
+  }
+}
+
+void saveBt() {
+  if (prefs.begin("mxmeter2", false)) {
+    uint8_t v = btOff ? 1 : 0;
+    prefs.putBytes("bt", &v, 1);
+    prefs.end();
+  }
+}
+
+// 来ている物を捨てる。quietMs のあいだ何も来なくなるまで待つ（0 なら今あるだけ）
+void btDiscard(uint32_t quietMs) {
+  uint8_t tmp[64];
+  while (btReadBytes(tmp, sizeof tmp)) {}
+  uint32_t t = millis();
+  while (quietMs && millis() - t < quietMs) {
+    if (btReadBytes(tmp, sizeof tmp)) t = millis();
+    else delay(2);
+  }
+}
+
+// 書き込む君の「Bluetooth で書き込む」
+//   スマホ：ota 大きさ md5 → ここ：OTA READY 4096 → スマホが 4096 バイトずつ送る → 1 つ書くごとに OTA ACK 合計
+//   全部来たら md5 とイメージを確かめて OTA OK → 再起動。だめなら OTA NG 理由（今のファームのまま動き続ける）
+//   書いている間（1 分くらい）はメーターに何も送らない（警告灯が点いても、再起動で戻る）
+static const size_t OTA_CHUNK = 4096;
+uint8_t otaBuf[OTA_CHUNK];
+
+void doOta(uint32_t size, const char* md5) {
+  if (!cmdFromBt) { Con.println("ota は書き込む君の「Bluetooth で書き込む」が使う（USB からは使わない）"); return; }
+  if (size < 1024 || strlen(md5) != 32) { Con.println("OTA NG 大きさか md5 がおかしい"); Con.flushBt(); return; }
+  Mode before = mode;
+  setMode(M_IDLE);
+  if (!Update.begin(size)) {
+    Con.printf("OTA NG 始められない（%s）\n", Update.errorString());
+    Con.flushBt();
+    setMode(before);
+    return;
+  }
+  Update.setMD5(md5);
+  btDiscard(0);                                    // ota の行の後ろの改行などを捨てる
+  Con.printf("OTA READY %u\n", (unsigned)OTA_CHUNK);
+  Con.flushBt();
+  uint32_t got = 0, lastMs = millis();
+  size_t fill = 0;
+  const char* why = nullptr;
+  while (got < size) {
+    size_t need = (size - got) < OTA_CHUNK ? (size - got) : OTA_CHUNK;
+    size_t k = btReadBytes(otaBuf + fill, need - fill);
+    if (k && got == 0 && fill == 0) {              // 頭に改行が残っていたら捨てる（イメージは E9 で始まる）
+      size_t sk = 0;
+      while (sk < k && (otaBuf[sk] == '\r' || otaBuf[sk] == '\n')) sk++;
+      if (sk) { memmove(otaBuf, otaBuf + sk, k - sk); k -= sk; }
+    }
+    if (k) { fill += k; lastMs = millis(); }
+    if (fill == need) {
+      if (Update.write(otaBuf, need) != need) { why = Update.errorString(); break; }
+      got += need;
+      fill = 0;
+      Con.printf("OTA ACK %lu\n", (unsigned long)got);
+      Con.flushBt();
+      digitalWrite(PIN_LED, (got / OTA_CHUNK) & 1);
+    } else if (!k) {
+      if (!SerialBT.hasClient()) { why = "Bluetooth が切れた"; break; }
+      if (millis() - lastMs > 15000) { why = "15 秒なにも来ない"; break; }
+      delay(1);
+    }
+  }
+  if (!why && !Update.end()) why = Update.errorString();   // md5 とイメージの中を確かめる
+  if (why) {
+    Update.abort();
+    Con.printf("OTA NG %s（今のファームのまま）\n", why);
+    Con.flushBt();
+    btDiscard(800);                                // 送られてきている残りを捨てる
+    setMode(before);
+    return;
+  }
+  Con.println("OTA OK 書けた。再起動する");
+  Con.flushBt();
+  delay(800);
+  ESP.restart();
+}
+
 void handle(String s) {
   s.trim();
   if (!s.length()) return;
-  Serial.printf("> %s\n", s.c_str());
+  Con.printf("> %s\n", s.c_str());
   char buf[128];
   s.toCharArray(buf, sizeof(buf));
   char* tok[12];
@@ -1107,83 +1303,109 @@ void handle(String s) {
   a1.toLowerCase();
 
   if (odoActive && !(c == "help" || c == "?" || c == "st" || c == "odo" || c == "odostop")) {
-    Serial.println("odo で距離計を進めている途中。st・odo・odostop だけ使える（odostop でやめてから）");
+    Con.println("odo で距離計を進めている途中。st・odo・odostop だけ使える（odostop でやめてから）");
     return;
   }
   if (c == "help" || c == "?") printHelp();
   else if (c == "st") printStatus();
+  else if (c == "bt") {
+    if (a1 == "off") {
+      btOff = true;
+      saveBt();
+      Con.println("Bluetooth を止める（次に電源を入れても止めたまま。USB で bt on と打つと動く）");
+      Con.flushBt();
+      if (btReady) { delay(200); btReady = false; SerialBT.end(); }
+    } else if (a1 == "on") {
+      btOff = false;
+      saveBt();
+      btStart();
+      Con.println("Bluetooth を動かす（名前 " BT_NAME "。スマホの Bluetooth の設定でペアリングしてからつなぐ）");
+    } else {
+      Con.printf("Bluetooth：%s\n", btStateText());
+    }
+  }
+  else if (c == "reboot") {
+    Con.println("再起動する");
+    Con.flushBt();
+    delay(300);
+    ESP.restart();
+  }
+  else if (c == "ota") {
+    if (n < 3) Con.println("ota は書き込む君の「Bluetooth で書き込む」が使う");
+    else doOta(strtoul(tok[1], nullptr, 10), tok[2]);
+  }
   else if (c == "odo") {
     if (odoActive) odoPrintLeft();
-    else Serial.println("odo：何もしていない（odoadd 1234 199 で始める）");
+    else Con.println("odo：何もしていない（odoadd 1234 199 で始める）");
   }
   else if (c == "odostop") {
     if (odoActive) odoEnd("やめた");
-    else Serial.println("odo：何もしていない");
+    else Con.println("odo：何もしていない");
   }
   else if (c == "odotest") {
     float k = n >= 2 ? atof(tok[1]) : 199.0f;
-    if (k < 10 || k > 650) { Serial.println("odotest 10〜650（km/h）"); return; }
+    if (k < 10 || k > 650) { Con.println("odotest 10〜650（km/h）"); return; }
     doOdoTest(k);
   }
   else if (c == "odoadd") {
-    if (n < 2) { Serial.println("odoadd 1234 199（進める km と、送る km/h）"); return; }
+    if (n < 2) { Con.println("odoadd 1234 199（進める km と、送る km/h）"); return; }
     double km = atof(tok[1]);
     float k = n >= 3 ? atof(tok[2]) : 199.0f;
-    if (km < 0.1 || km > 999999) { Serial.println("進める km は 0.1〜999999"); return; }
-    if (k < 10 || k > 650) { Serial.println("送る速さは 10〜650 km/h"); return; }
+    if (km < 0.1 || km > 999999) { Con.println("進める km は 0.1〜999999"); return; }
+    if (k < 10 || k > 650) { Con.println("送る速さは 10〜650 km/h"); return; }
     odo.magic = ODO_MAGIC;
     odo.remainKm = km;
     odo.doneKm = 0;
     odo.kmh = k;
     odoBegin();
     odoSave();
-    Serial.printf("odo：距離計を %.1f km 進めます（%.0f km/h）。終わると自動で止まる\n", km, k);
+    Con.printf("odo：距離計を %.1f km 進めます（%.0f km/h）。終わると自動で止まる\n", km, k);
     odoPrintLeft();
-    Serial.println("電源が切れても、次に電源が入ったら続きから。スマホを外して J1 に 12V を入れても続く");
-    Serial.println("車速センサーにパルスが来たら（車が動いたら）自動でやめる。やめる時は odostop");
+    Con.println("電源が切れても、次に電源が入ったら続きから。スマホを外して J1 に 12V を入れても続く");
+    Con.println("車速センサーにパルスが来たら（車が動いたら）自動でやめる。やめる時は odostop");
   }
   else if (c == "ids") printIds();
   else if (c == "run") {
     cfg.autorun = 1;
     saveCfg();
     setMode(M_RUN);
-    Serial.println("変換（電源を入れたら自動でこれになる）");
+    Con.println("変換（電源を入れたら自動でこれになる）");
   }
   else if (c == "stop") {
     cfg.autorun = 0;
     saveCfg();
     setMode(M_IDLE);
-    Serial.println("待機（何も送らない。電源を入れても待機のまま。run で戻す）");
+    Con.println("待機（何も送らない。電源を入れても待機のまま。run で戻す）");
   }
   else if (c == "send") {
-    if (a1 == "off") { setMode(M_RUN); Serial.println("変換に戻しました"); return; }
+    if (a1 == "off") { setMode(M_RUN); Con.println("変換に戻しました"); return; }
     fixedKmh = n >= 2 ? atof(tok[1]) : 60.0f;
     if (fixedKmh < 0) fixedKmh = 0;
     setMode(M_SEND);
-    Serial.printf("%.1f km/h を送り続けます（send off で変換に戻す）\n", fixedKmh);
+    Con.printf("%.1f km/h を送り続けます（send off で変換に戻す）\n", fixedKmh);
   }
   else if (c == "check") doCheck();
   else if (c == "tail") {
-    Serial.println("スモールはいつも消灯に固定してある（2.4.0 から。スモールの線は読まない）");
+    Con.println("スモールはいつも消灯に固定してある（2.4.0 から。スモールの線は読まない）");
   }
   else if (c == "shift" && n >= 2) {
     if (a1 == "off") cfg.shiftMode = 0;
     else if (a1 == "auto" || a1 == "pin") cfg.shiftMode = 1;
     else {
       uint8_t v;
-      if (!parseShift(tok[1], &v)) { Serial.println("shift off / auto / p r n d / 16進の値"); return; }
+      if (!parseShift(tok[1], &v)) { Con.println("shift off / auto / p r n d / 16進の値"); return; }
       cfg.shiftMode = 2;
       cfg.shiftFixed = v;
     }
     saveCfg();
-    Serial.printf("シフト表示：%s\n", cfg.shiftMode == 0 ? "出さない" : cfg.shiftMode == 1 ? "線で" : shiftName(cfg.shiftFixed));
+    Con.printf("シフト表示：%s\n", cfg.shiftMode == 0 ? "出さない" : cfg.shiftMode == 1 ? "線で" : shiftName(cfg.shiftFixed));
   }
   else if (c == "shiftother" && n >= 2) {
     uint8_t v;
-    if (!parseShift(tok[1], &v)) { Serial.println("shiftother 00 か 10 など"); return; }
+    if (!parseShift(tok[1], &v)) { Con.println("shiftother 00 か 10 など"); return; }
     cfg.shiftOther = v;
     saveCfg();
-    Serial.printf("P・R・N・D どれも来ない時：%02X（%s）\n", v, shiftName(v));
+    Con.printf("P・R・N・D どれも来ない時：%02X（%s）\n", v, shiftName(v));
   }
   else if (c == "shifttest") doShiftTest();
   else if ((c == "skip" || c == "unskip") && n >= 2) {
@@ -1191,98 +1413,98 @@ void handle(String s) {
       cfg.nSkip = 0;
     } else {
       uint16_t id = num(tok[1], 16) & 0x7FF;
-      if (findMsg(id) < 0) { Serial.println("その ID は流していない（ids で一覧）"); return; }
+      if (findMsg(id) < 0) { Con.println("その ID は流していない（ids で一覧）"); return; }
       if (c == "skip") listAdd(cfg.skip, &cfg.nSkip, id);
       else listDel(cfg.skip, &cfg.nSkip, id);
     }
     saveCfg();
     applyLists();
-    Serial.println("変えました（ids で確認）");
+    Con.println("変えました（ids で確認）");
   }
   else if (c == "forget") {
     cfg.nOwn = 0;
     saveCfg();
     applyLists();
-    Serial.println("メーター自身の ID を忘れました（聞こえたらまた覚える）");
+    Con.println("メーター自身の ID を忘れました（聞こえたらまた覚える）");
   }
   else if (c == "set" && n >= 2) {
     uint16_t id = num(tok[1], 16) & 0x7FF;
     int i = findMsg(id);
-    if (i < 0) { Serial.println("その ID は流していない（ids で一覧）"); return; }
-    if (n >= 3 && String(tok[2]) == "off") { hasOvr[i] = false; Serial.println("元に戻しました"); return; }
+    if (i < 0) { Con.println("その ID は流していない（ids で一覧）"); return; }
+    if (n >= 3 && String(tok[2]) == "off") { hasOvr[i] = false; Con.println("元に戻しました"); return; }
     memcpy(ovr[i], TABLE[i].d, 8);
     for (int k = 2; k < n && k - 2 < 8; k++) ovr[i][k - 2] = num(tok[k], 16) & 0xFF;
     hasOvr[i] = true;
-    Serial.printf("%03X を", id);
-    for (int k = 0; k < TABLE[i].dlc; k++) Serial.printf(" %02X", ovr[i][k]);
-    Serial.println(TABLE[i].cs ? " にしました（最後のバイトは計算し直す）" : " にしました");
+    Con.printf("%03X を", id);
+    for (int k = 0; k < TABLE[i].dlc; k++) Con.printf(" %02X", ovr[i][k]);
+    Con.println(TABLE[i].cs ? " にしました（最後のバイトは計算し直す）" : " にしました");
   }
   else if (c == "listen") doListen(n >= 2 ? atoi(tok[1]) * 1000UL : 3000UL);
   else if (c == "idtest") doIdTest();
   else if (c == "only" && n >= 2) {
-    if (a1 == "off") { for (int g = 0; g < 4; g++) grpOvr[g] = -1; Serial.println("4 か所とも元に戻しました"); return; }
+    if (a1 == "off") { for (int g = 0; g < 4; g++) grpOvr[g] = -1; Con.println("4 か所とも元に戻しました"); return; }
     int g = grpOf(num(tok[1], 16) & 0x7FF);
-    if (g < 0) { Serial.println("only 080 / 021 / 052 / 055 のどれか"); return; }
+    if (g < 0) { Con.println("only 080 / 021 / 052 / 055 のどれか"); return; }
     float v = n >= 3 ? atof(tok[2]) : 60.0f;
     if (v < 0) v = 0;
     for (int k = 0; k < 4; k++) grpOvr[k] = 0;
     grpOvr[g] = v;
     if (mode == M_IDLE) setMode(M_RUN);
-    Serial.printf("%03X だけ %.0f km/h、ほかの 3 か所は 0（only off で戻す）\n", GRP_ID[g], v);
+    Con.printf("%03X だけ %.0f km/h、ほかの 3 か所は 0（only off で戻す）\n", GRP_ID[g], v);
   }
   else if (c == "rpm") doRpm();
   else if (c == "rpmppr" && n >= 2) {
     int v = (int)(atof(tok[1]) * 10.0f + 0.5f);
-    if (v < 5 || v > 80) { Serial.println("rpmppr 0.5 / 1 / 1.5 / 2 / 3 など"); return; }
+    if (v < 5 || v > 80) { Con.println("rpmppr 0.5 / 1 / 1.5 / 2 / 3 など"); return; }
     cfg.rpmPpr10 = v;
     saveCfg();
-    Serial.printf("1 回転 %.1f 回の火花\n", v / 10.0f);
+    Con.printf("1 回転 %.1f 回の火花\n", v / 10.0f);
   }
   else if (c == "tachoid" && n >= 2) {
     uint8_t m = 0;
     if (!(a1 == "none")) {
       for (int k = 1; k < n; k++) {
         int g = grpOf(num(tok[k], 16) & 0x7FF);
-        if (g < 0) { Serial.println("tachoid 080 / 021 / 052 / 055（いくつでも）か none"); return; }
+        if (g < 0) { Con.println("tachoid 080 / 021 / 052 / 055（いくつでも）か none"); return; }
         m |= 1 << g;
       }
     }
     cfg.tachoMask = m;
     if (!m) cfg.tachoMode = 0;
     saveCfg();
-    Serial.print("回転を入れる場所：");
-    if (!m) Serial.print("なし");
-    for (int g = 0; g < 4; g++) if (m & (1 << g)) Serial.printf("%03X ", GRP_ID[g]);
-    Serial.println();
+    Con.print("回転を入れる場所：");
+    if (!m) Con.print("なし");
+    for (int g = 0; g < 4; g++) if (m & (1 << g)) Con.printf("%03X ", GRP_ID[g]);
+    Con.println();
   }
   else if (c == "tacho" && n >= 2) {
     if (a1 == "on") {
-      if (!cfg.tachoMask) { Serial.println("先に idtest で確かめて、tachoid で場所を決める"); return; }
+      if (!cfg.tachoMask) { Con.println("先に idtest で確かめて、tachoid で場所を決める"); return; }
       cfg.tachoMode = 1;
     } else cfg.tachoMode = 0;
     saveCfg();
-    Serial.println(cfg.tachoMode ? "タコ：でかい数字に回転 ÷ 100（68 ＝ 6800 回転）" : "タコを使わない（でかい数字は車速）");
+    Con.println(cfg.tachoMode ? "タコ：でかい数字に回転 ÷ 100（68 ＝ 6800 回転）" : "タコを使わない（でかい数字は車速）");
   }
   else if (c == "tachotest") doTachoTest();
   else if (c == "lcdscan") {
     int only = -1;
     if (n >= 2) {
       only = findMsg(num(tok[1], 16) & 0x7FF);
-      if (only < 0) { Serial.println("その ID は流していない（ids で一覧）"); return; }
-      if (lcdSkip(TABLE[only].id)) { Serial.println("車速の ID は距離計が動くので試さない"); return; }
-      if (isOwn[only]) { Serial.println("その ID はメーター自身が出している"); return; }
+      if (only < 0) { Con.println("その ID は流していない（ids で一覧）"); return; }
+      if (lcdSkip(TABLE[only].id)) { Con.println("車速の ID は距離計が動くので試さない"); return; }
+      if (isOwn[only]) { Con.println("その ID はメーター自身が出している"); return; }
     }
     doLcdScan(only);
   }
-  else if (c == "ppr" && n >= 2) { cfg.ppr = constrain(atoi(tok[1]), 1, 100); saveCfg(); Serial.printf("1回転 %u パルス\n", cfg.ppr); }
-  else if (c == "adj" && n >= 2) { cfg.adj = constrain(atof(tok[1]), 50.0f, 200.0f); saveCfg(); Serial.printf("補正 %.1f %%\n", cfg.adj); }
-  else if (c == "spdo" && n >= 2) { cfg.spdoPpk = constrain(atoi(tok[1]), 100, 60000); saveCfg(); Serial.printf("10番 1km %u パルス\n", cfg.spdoPpk); }
+  else if (c == "ppr" && n >= 2) { cfg.ppr = constrain(atoi(tok[1]), 1, 100); saveCfg(); Con.printf("1回転 %u パルス\n", cfg.ppr); }
+  else if (c == "adj" && n >= 2) { cfg.adj = constrain(atof(tok[1]), 50.0f, 200.0f); saveCfg(); Con.printf("補正 %.1f %%\n", cfg.adj); }
+  else if (c == "spdo" && n >= 2) { cfg.spdoPpk = constrain(atoi(tok[1]), 100, 60000); saveCfg(); Con.printf("10番 1km %u パルス\n", cfg.spdoPpk); }
   else if (c == "bitrate" && n >= 2) {
     cfg.kbps = atoi(tok[1]);
     if (cfg.kbps != 125 && cfg.kbps != 250 && cfg.kbps != 1000) cfg.kbps = 500;
     saveCfg();
     canBegin(cfg.kbps);
-    Serial.printf("CAN %u kbps\n", cfg.kbps);
+    Con.printf("CAN %u kbps\n", cfg.kbps);
   }
   else if (c == "reset") {
     setDefaults();
@@ -1291,22 +1513,43 @@ void handle(String s) {
     for (int i = 0; i < NMSG; i++) hasOvr[i] = false;
     canBegin(cfg.kbps);
     setMode(M_RUN);
-    Serial.println("設定を最初に戻しました（変換で動いています）");
+    btOff = false;
+    saveBt();
+    btStart();
+    Con.println("設定を最初に戻しました（変換で動いています）");
   }
-  else Serial.println("? 分からないコマンド（help で一覧）");
+  else Con.println("? 分からないコマンド（help で一覧）");
 }
 
-String line;
+String line;      // USB で来ている途中の行
+String btLine;    // Bluetooth で来ている途中の行
 
 void pollSerial() {
   while (Serial.available()) {
     char ch = Serial.read();
     if (ch == '\r' || ch == '\n') {
-      if (line.length()) { handle(line); line = ""; }
+      if (line.length()) { cmdFromBt = false; handle(line); line = ""; }
     } else if (line.length() < 120) {
       line += ch;
     }
   }
+  if (btReady) {
+    uint8_t ch;
+    while (btReadBytes(&ch, 1)) {
+      if (ch == '\r' || ch == '\n') {
+        if (btLine.length()) {
+          String l = btLine;
+          btLine = "";
+          cmdFromBt = true;
+          handle(l);
+          cmdFromBt = false;
+        }
+      } else if (btLine.length() < 120) {
+        btLine += (char)ch;
+      }
+    }
+  }
+  Con.flushBt();
 }
 
 // ---------------------------------------------------------------- 起動
@@ -1321,15 +1564,18 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_SPDO), isrSpdo, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_RPM), isrRpm, FALLING);
   loadCfg();
+  loadBt();
   canBegin(cfg.kbps);
   // メーターは電源が入ってすぐ周りを探すので、待たずにすぐ流し始める
   setMode(cfg.autorun ? M_RUN : M_IDLE);
-  Serial.printf("\nMollet Xi メーター変換器 %s（LA300S の記録 36 種類）\n", FW_VER);
-  Serial.println(cfg.autorun ? "変換で動いています（st で状態、help で一覧）" : "待機中（run で変換）");
+  btStart();                 // Bluetooth は裏で動かし始める（CAN は待たない）
+  Con.printf("\nMollet Xi メーター変換器 %s（LA300S の記録 36 種類）\n", FW_VER);
+  Con.println(btOff ? "Bluetooth は止めている（bt on で動かす）" : "Bluetooth：" BT_NAME "（スマホからつなげる）");
+  Con.println(cfg.autorun ? "変換で動いています（st で状態、help で一覧）" : "待機中（run で変換）");
   odoLoad();
   if (odoActive) {
     odoBegin();
-    Serial.println("odo：前の続きから距離計を進めます（odostop でやめる）");
+    Con.println("odo：前の続きから距離計を進めます（odostop でやめる）");
     odoPrintLeft();
   }
 }
