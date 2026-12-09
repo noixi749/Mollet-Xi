@@ -5,6 +5,8 @@
         LA300S の車のコンピュータ（エンジン・CVT・ABS など）の代わりに CAN を流す。
 
     ・車速    L500V の車速センサーのパルス → 0x080・0x021・0x052・0x055 の 4 か所
+              （2.5.4）目が疲れないように：1 回転の倍数で平均して、smooth 秒（最初 0.5）でなめらかにし、
+              0.4 km/h より小さい揺れはメーターに出さない。止まったらすぐ 0
     ・ほか    LA300S の実車で記録した「止まってアイドリング中・異常なし」の中身を、
               記録と同じ間隔で 36 種類流し続ける。メーターは全部のコンピュータが
               つながっていると思うので、警告灯を点けない
@@ -70,7 +72,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.3"
+#define FW_VER "2.5.4"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -386,7 +388,7 @@ bool listDel(uint16_t* l, uint8_t* n, uint16_t id) {
 }
 
 // ---------------------------------------------------------------- パルスの時刻を覚える（割り込み）
-#define RING 16
+#define RING 64
 
 volatile uint32_t spdRing[RING];
 volatile uint8_t  spdHead = 0;
@@ -431,7 +433,8 @@ void IRAM_ATTR isrRpm() {
 }
 
 // 直近のパルスから周波数（Hz）。止まったら 0 に落ちていく
-float ringFreq(const volatile uint32_t* ring, const volatile uint8_t* head, const volatile uint32_t* count) {
+// per：1 回転のパルス数。その倍数で平均すると、磁石の間隔のむらで揺れない（2.5.4）
+float ringFreq(const volatile uint32_t* ring, const volatile uint8_t* head, const volatile uint32_t* count, int per) {
   uint32_t t[RING];
   uint8_t h;
   uint32_t c;
@@ -454,6 +457,10 @@ float ringFreq(const volatile uint32_t* ring, const volatile uint8_t* head, cons
     oldest = ti;
     k = i;
   }
+  if (per > 1 && k - 1 >= per) {                     // 1 回転の倍数に切る
+    k = 1 + ((k - 1) / per) * per;
+    oldest = t[(h + RING - k) % RING];
+  }
   if (k < 2 || newest == oldest) return 0;
   float f = (k - 1) * 1e6f / (float)(newest - oldest);
   float fAge = 1e6f / (float)age;                    // 次のパルスが遅れている時は落としていく
@@ -462,18 +469,18 @@ float ringFreq(const volatile uint32_t* ring, const volatile uint8_t* head, cons
 }
 
 float sensorKmh() {
-  float f = ringFreq(spdRing, &spdHead, &spdCount);
+  float f = ringFreq(spdRing, &spdHead, &spdCount, cfg.ppr);
   float ppk = 637.0f * cfg.ppr;                      // 1km あたりのパルス
   return f * 3600.0f / ppk * cfg.adj / 100.0f;
 }
 
 float spdoKmh() {
-  float f = ringFreq(spdoRing, &spdoHead, &spdoCount);
+  float f = ringFreq(spdoRing, &spdoHead, &spdoCount, 1);
   return f * 3600.0f / cfg.spdoPpk;
 }
 
 float engineRpm() {
-  float f = ringFreq(rpmRing, &rpmHead, &rpmCount);
+  float f = ringFreq(rpmRing, &rpmHead, &rpmCount, 1);
   return f * 60.0f * 10.0f / cfg.rpmPpr10;
 }
 
@@ -647,9 +654,31 @@ float grpKmh(int g, float kmh) {
   return kmh;
 }
 
+// ---------------------------------------------------------------- 目が疲れない車速（2.5.4）
+// センサーの速さを smooth 秒でなめらかにして、0.4 km/h より小さい揺れはメーターに出さない（数字がチラチラしない）。
+// 止まったらすぐ 0。smooth 0 で 2.5.3 までと同じ（そのまま出す）
+float smoothSec = 0.5f;
+float kmhSmooth = 0, kmhShown = 0;
+uint32_t kmhSmoothUs = 0;
+
+void speedTick() {
+  float raw = sensorKmh();
+  uint32_t now = micros();
+  float dt = kmhSmoothUs ? (float)(uint32_t)(now - kmhSmoothUs) / 1e6f : 0.0f;
+  kmhSmoothUs = now;
+  if (dt > 0.2f) dt = 0.2f;
+  if (smoothSec < 0.05f || raw < 0.5f) {             // そのまま、か、止まった
+    kmhSmooth = kmhShown = raw < 0.5f ? 0.0f : raw;
+    return;
+  }
+  kmhSmooth += (raw - kmhSmooth) * (dt / (smoothSec + dt));
+  float d = kmhSmooth - kmhShown;
+  if (d >= 0.4f || d <= -0.4f) kmhShown = kmhSmooth;
+}
+
 float curKmh() {
   if (mode == M_SEND) return fixedKmh;
-  if (mode == M_RUN) return sensorKmh();
+  if (mode == M_RUN) return kmhShown;
   return 0;
 }
 
@@ -796,6 +825,7 @@ void rxDrain() {
 // ---------------------------------------------------------------- まとめて回す
 void tick() {
   readInputs();
+  speedTick();
   odoTick();
   kmhShiftTick();
   txTick();
@@ -847,7 +877,7 @@ void printStatus() {
   Con.printf("\n[Mollet Xi メーター変換器 %s]\n", FW_VER);
   Con.printf("  モード      ：%s%s\n", mn[mode], cfg.autorun ? "（電源オンで変換）" : "");
   Con.printf("  CAN         ：%u kbps  %s\n", cfg.kbps, canOn ? "送受信" : "止まっている");
-  Con.printf("  車速        ：%.1f km/h を送信中\n", curKmh());
+  Con.printf("  車速        ：%.1f km/h を送信中（なめらか %.1f 秒・smooth で変える）\n", curKmh(), smoothSec);
   if (odoActive) Con.printf("  距離計      ：odo で進めている途中（あと %.1f km・%.0f km/h）\n", odo.remainKm, odo.kmh);
   Con.printf("  センサー    ：%.1f km/h（1回転 %u パルス、補正 %.1f %%）パルス累計 %lu\n", sensorKmh(), cfg.ppr, cfg.adj,
                 (unsigned long)spdCount);
@@ -936,6 +966,7 @@ void printHelp() {
   Con.println("set 045 01 50…  中身を一時的に変える（試す用、電源を切ると戻る）。set 045 off で戻す");
   Con.println("listen 3        メーターから来る通信を 3 秒見る");
   Con.println("ppr 4           車速センサー 1 回転のパルス数");
+  Con.println("smooth 0.5      車速の表示をなめらかに（秒。大きいほどゆっくり、0 でそのまま。最初は 0.5）");
   Con.println("adj 100         車速の補正 %（メーターが 3% 低く出るなら 103）");
   Con.println("spdo 2548       メーター 10番の 1km あたりのパルス数");
   Con.println("bitrate 500     CAN の速さ（LA300S のメーターは 500）");
@@ -1259,6 +1290,25 @@ void loadRev() {
   }
 }
 
+void loadSmooth() {
+  smoothSec = 0.5f;
+  if (prefs.begin("mxmeter2", true)) {
+    uint8_t v = 5;
+    if (prefs.getBytesLength("smooth") == 1) prefs.getBytes("smooth", &v, 1);
+    if (v > 30) v = 5;
+    smoothSec = v / 10.0f;
+    prefs.end();
+  }
+}
+
+void saveSmooth() {
+  if (prefs.begin("mxmeter2", false)) {
+    uint8_t v = (uint8_t)(smoothSec * 10.0f + 0.5f);
+    prefs.putBytes("smooth", &v, 1);
+    prefs.end();
+  }
+}
+
 void saveRev() {
   if (prefs.begin("mxmeter2", false)) {
     uint8_t v = revOff ? 1 : 0;
@@ -1385,6 +1435,17 @@ void handle(String s) {
     } else {
       Con.printf("Bluetooth：%s\n", btStateText());
     }
+  }
+  else if (c == "smooth") {
+    if (n >= 2) {
+      float v = atof(tok[1]);
+      if (v < 0) v = 0;
+      if (v > 3) v = 3;
+      smoothSec = (int)(v * 10.0f + 0.5f) / 10.0f;
+      saveSmooth();
+    }
+    if (smoothSec < 0.05f) Con.println("車速：そのまま出す（なめらかにしない）");
+    else Con.printf("車速：%.1f 秒でなめらかに。0.4 km/h より小さい揺れは出さない\n", smoothSec);
   }
   else if (c == "rev") {
     if (a1 == "off") { revOff = true; saveRev(); }
@@ -1588,6 +1649,8 @@ void handle(String s) {
     btLaunch();
     revOff = false;
     saveRev();
+    smoothSec = 0.5f;
+    saveSmooth();
     Con.println("設定を最初に戻しました（変換で動いています）");
   }
   else Con.println("? 分からないコマンド（help で一覧）");
@@ -1639,6 +1702,7 @@ void setup() {
   loadCfg();
   loadBt();
   loadRev();
+  loadSmooth();
   kmhShift = 0x80;           // 電源を入れたら P
   kmhZeroSince = 0;
   canBegin(cfg.kbps);
