@@ -1,17 +1,17 @@
 結果 OK（success）
-時刻 2026-12-10 00:22
-ファーム 2.5.2
-コミット 0c4fd87
-アプリ 1132144 バイト・全部入り 1197680 バイト
-Sketch uses 1131989 bytes (57%) of program storage space. Maximum is 1966080 bytes.
+時刻 2026-12-10 00:27
+ファーム 2.5.3
+コミット 80d1912
+アプリ 1133024 バイト・全部入り 1198560 バイト
+Sketch uses 1132873 bytes (57%) of program storage space. Maximum is 1966080 bytes.
 
 --- コンパイルの記録（最後の方） ---
-/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:170:17: warning: 'BluetoothSerial' is deprecated: BluetoothSerial won't be supported in version 4.0.0 by default [-Wdeprecated-declarations]
-  170 | BluetoothSerial SerialBT;
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:172:17: warning: 'BluetoothSerial' is deprecated: BluetoothSerial won't be supported in version 4.0.0 by default [-Wdeprecated-declarations]
+  172 | BluetoothSerial SerialBT;
       |                 ^~~~~~~~
-In file included from /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:68:
+In file included from /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:70:
 /home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/BluetoothSerial/src/BluetoothSerial.h:38:88: note: declared here
    38 | class [[deprecated("BluetoothSerial won't be supported in version 4.0.0 by default")]] BluetoothSerial : public Stream {
       |                                                                                        ^~~~~~~~~~~~~~~
-Sketch uses 1131989 bytes (57%) of program storage space. Maximum is 1966080 bytes.
+Sketch uses 1132873 bytes (57%) of program storage space. Maximum is 1966080 bytes.
 Global variables use 65592 bytes (20%) of dynamic memory, leaving 262088 bytes for local variables. Maximum is 327680 bytes.
