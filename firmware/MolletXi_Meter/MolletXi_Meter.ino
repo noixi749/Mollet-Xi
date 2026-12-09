@@ -1,5 +1,5 @@
 /*
-  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.3
+  Mollet Xi  メーター変換器（7×9cm の基板 1 枚）   MolletXi_Meter  2.4
   ----------------------------------------------------------------------
   役目：L500V にミライース（LA300S）のメーターを付けるため、
         LA300S の車のコンピュータ（エンジン・CVT・ABS など）の代わりに CAN を流す。
@@ -8,7 +8,8 @@
     ・ほか    LA300S の実車で記録した「止まってアイドリング中・異常なし」の中身を、
               記録と同じ間隔で 36 種類流し続ける。メーターは全部のコンピュータが
               つながっていると思うので、警告灯を点けない
-    ・スモール L500V のスモールの線 → 0x080 と 0x04A（夜にメーターが暗くなる）
+    ・スモール（2.4）いつも消灯で固定。0x080 と 0x04A のスモールの印はいつも消して送る
+              （メーターはいつも昼の明るさ）。スモールの線は読まない
     ・シフト  L500V の P・R・N・D の線 → 0x05A（メーターのシフト表示）。つながなければ表示なし
     ・メーター自身が出している ID は、聞こえたら自動で送るのをやめる（覚えておく）
     ・タコ（2.1）プラグコードに巻いた線の火花 → 回転数。tachoid で選んだ車速の ID だけに
@@ -40,7 +41,7 @@
     VIN          … 降圧 5V（基板の MP1584）
     SN65HVD230 の CANH → メーター 9番（P 線）、CANL → メーター 8番（W 線）。2本はよる。
    〔2.0 で増えた入力・どれも無くても動く。1 枚基板ではシフトは付けていない〕
-    D32 (GPIO32) … スモール（12V の線 → 2.2kΩ → PC817 の 1番、2番は GND。PC817 の 4番 → D32、3番 → GND）
+    D32 (GPIO32) … 使わない（2.3 まではスモールの入力。2.4 からはいつも消灯なので、PC817 がつないであっても読まない）
     D18 (GPIO18) … シフト P（同じ形の PC817。そのレンジの時だけ 12V になる線）
     D19 (GPIO19) … シフト R
     D21 (GPIO21) … シフト N
@@ -60,7 +61,7 @@
 #include <Preferences.h>
 #include "driver/twai.h"
 
-#define FW_VER "2.3.0"
+#define FW_VER "2.4.0"
 
 // ---------------------------------------------------------------- ピン
 static const gpio_num_t PIN_CAN_TX = GPIO_NUM_25;
@@ -68,7 +69,7 @@ static const gpio_num_t PIN_CAN_RX = GPIO_NUM_26;
 static const int PIN_SPEED = 27;
 static const int PIN_SPDO  = 33;
 static const int PIN_LED   = 2;
-static const int PIN_TAIL  = 32;
+// D32（スモール）は 2.4 から使わない
 static const int PIN_RPM   = 14;
 static const int PIN_SFT[4] = {18, 19, 21, 22};          // P R N D
 static const uint8_t SFT_CODE[4] = {0x80, 0x40, 0x20, 0x10};
@@ -171,7 +172,7 @@ struct Config {
   uint8_t  autorun;       // 1＝電源を入れたら変換
   uint16_t spdoPpk;       // メーター 10番の 1km あたりのパルス数
   float    adj;           // 車速の補正 %
-  uint8_t  tailMode;      // 0 線で、1 いつも点灯、2 いつも消灯
+  uint8_t  tailMode;      // 2.4 から使わない（いつも消灯）。設定の形を変えないために残す
   uint8_t  shiftMode;     // 0 出さない（00）、1 線で、2 固定
   uint8_t  shiftFixed;    // 固定の時の値
   uint8_t  shiftOther;    // 線の時、P・R・N・D どれも来ない（2・L）時の値
@@ -201,7 +202,7 @@ void setDefaults() {
   cfg.autorun = 1;
   cfg.spdoPpk = 2548;      // JIS の 4 パルス（637 回転 × 4）
   cfg.adj = 100.0f;
-  cfg.tailMode = 0;
+  cfg.tailMode = 2;
   cfg.shiftMode = 0;
   cfg.shiftFixed = 0x10;
   cfg.shiftOther = 0x00;
@@ -251,6 +252,7 @@ void loadCfg() {
   if (cfg.rpmPpr10 < 5 || cfg.rpmPpr10 > 80) cfg.rpmPpr10 = 5;
   if (cfg.tachoMode > 1) cfg.tachoMode = 0;
   cfg.tachoMask &= 0x0F;
+  cfg.tailMode = 2;                 // スモールはいつも消灯（2.4）
   applyLists();
 }
 
@@ -374,8 +376,7 @@ float engineRpm() {
   return f * 60.0f * 10.0f / cfg.rpmPpr10;
 }
 
-// ---------------------------------------------------------------- スモール・シフトの線（ばたつきを消す）
-Debounce dbTail = {PIN_TAIL, false, false, 0};
+// ---------------------------------------------------------------- シフトの線（ばたつきを消す）
 Debounce dbSft[4] = {{PIN_SFT[0], false, false, 0}, {PIN_SFT[1], false, false, 0}, {PIN_SFT[2], false, false, 0}, {PIN_SFT[3], false, false, 0}};
 uint8_t lastShift = 0x00;
 
@@ -391,14 +392,7 @@ void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
 
 void readInputs() {
   uint32_t ms = millis();
-  dbUpdate(dbTail, ms, 100);
   for (int i = 0; i < 4; i++) dbUpdate(dbSft[i], ms, 50);
-}
-
-bool tailOn() {
-  if (cfg.tailMode == 1) return true;
-  if (cfg.tailMode == 2) return false;
-  return dbTail.state;
 }
 
 int shiftTest = -1;    // shifttest の間だけ使う値
@@ -558,12 +552,11 @@ void buildFrame(int i, float kmh, uint8_t* d) {
     if (k < 0) k = 0;
     uint32_t v = (uint32_t)(k * 100.0f + 0.5f);
     if (v > 65535) v = 65535;
-    bool tail = tailOn();
     switch (m.id) {
       case 0x080:
         d[0] = v >> 8;
         d[1] = v & 0xFF;
-        d[2] = (d[2] & ~0x40) | (tail ? 0x40 : 0x00);
+        d[2] &= ~0x40;                  // スモール：いつも消灯（2.4）
         break;
       case 0x021:
         d[1] = v >> 8;
@@ -578,7 +571,7 @@ void buildFrame(int i, float kmh, uint8_t* d) {
         putWheels(d, k);
         break;
       case 0x04A:
-        d[0] = (d[0] & ~0x01) | (tail ? 0x01 : 0x00);
+        d[0] &= ~0x01;                  // スモール：いつも消灯（2.4）
         break;
       case 0x05A:
         d[0] = shiftCode();
@@ -727,8 +720,7 @@ void printStatus() {
     Serial.print(cfg.tachoMode ? "に回転 ÷ 100 を入れている" : "（tacho on で使う）");
   }
   Serial.println();
-  const char* tm[] = {"線で", "いつも点灯", "いつも消灯"};
-  Serial.printf("  スモール    ：%s（%s）\n", tailOn() ? "点灯" : "消灯", tm[cfg.tailMode]);
+  Serial.println("  スモール    ：消灯（いつも消灯に固定）");
   uint8_t sc = shiftCode();
   if (cfg.shiftMode == 1) {
     Serial.printf("  シフト      ：%s（%02X）線で：", shiftName(sc), sc);
@@ -775,7 +767,6 @@ void printHelp() {
   Serial.println("stop            何も送らない（メーターの警告灯が点くはず）");
   Serial.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
   Serial.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
-  Serial.println("tail auto       スモール：線で（最初はこれ）／tail on いつも点灯／tail off いつも消灯");
   Serial.println("shift off       シフト表示を出さない（最初はこれ）");
   Serial.println("shift auto      シフト表示を P・R・N・D の線で");
   Serial.println("shift d         シフト表示を固定（p r n d か 16進の値）");
@@ -1172,13 +1163,8 @@ void handle(String s) {
     Serial.printf("%.1f km/h を送り続けます（send off で変換に戻す）\n", fixedKmh);
   }
   else if (c == "check") doCheck();
-  else if (c == "tail" && n >= 2) {
-    if (a1 == "on") cfg.tailMode = 1;
-    else if (a1 == "off") cfg.tailMode = 2;
-    else cfg.tailMode = 0;
-    saveCfg();
-    const char* tm[] = {"線で", "いつも点灯", "いつも消灯"};
-    Serial.printf("スモール：%s\n", tm[cfg.tailMode]);
+  else if (c == "tail") {
+    Serial.println("スモールはいつも消灯に固定してある（2.4.0 から。スモールの線は読まない）");
   }
   else if (c == "shift" && n >= 2) {
     if (a1 == "off") cfg.shiftMode = 0;
@@ -1329,7 +1315,6 @@ void setup() {
   pinMode(PIN_LED, OUTPUT);
   pinMode(PIN_SPEED, INPUT_PULLUP);
   pinMode(PIN_SPDO, INPUT_PULLUP);
-  pinMode(PIN_TAIL, INPUT_PULLUP);
   pinMode(PIN_RPM, INPUT_PULLUP);
   for (int i = 0; i < 4; i++) pinMode(PIN_SFT[i], INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PIN_SPEED), isrSpeed, FALLING);
