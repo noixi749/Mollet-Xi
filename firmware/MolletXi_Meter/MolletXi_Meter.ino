@@ -11,7 +11,8 @@
     ・スモール（2.5.1）線は読まない。tail on でメーターを夜の明るさ（0x080 と 0x04A のスモールの印を立てる）、
               tail off で昼の明るさ（最初は off）。どちらも覚えておく
     ・シフト  0x05A（メーターのシフト表示）。最初は速度で（2.5.2）：電源を入れたら P、走り出したら（2 km/h 以上）D、
-              止まったら（0 km/h が 1 秒）N。R は分からない。P・R・N・D の線をつなぐ時は shift auto
+              止まったら（0 km/h が 1 秒）N。バックランプの線（D32・2.5.3）が 12V の間は R。
+              P・R・N・D の線を全部つなぐ時は shift auto
     ・メーター自身が出している ID は、聞こえたら自動で送るのをやめる（覚えておく）
     ・タコ（2.1）プラグコードに巻いた線の火花 → 回転数。tachoid で選んだ車速の ID だけに
               「回転 ÷ 100」を入れると、メーターのでかい数字が回転になる（68 ＝ 6800 回転）。
@@ -45,7 +46,8 @@
     VIN          … 降圧 5V（基板の MP1584）
     SN65HVD230 の CANH → メーター 9番（P 線）、CANL → メーター 8番（W 線）。2本はよる。
    〔2.0 で増えた入力・どれも無くても動く。1 枚基板ではシフトは付けていない〕
-    D32 (GPIO32) … 使わない（2.3 まではスモールの入力。2.4 からはいつも消灯なので、PC817 がつないであっても読まない）
+    D32 (GPIO32) … バックランプの線（2.5.3。前のスモールの入口をそのまま使う：12V の線 → 2.2kΩ → PC817 の 1番、
+                    2番は GND。4番 → D32、3番 → GND）。スモールの線はもうつながない（つなぐとライトで R になる）
     D18 (GPIO18) … シフト P（同じ形の PC817。そのレンジの時だけ 12V になる線）
     D19 (GPIO19) … シフト R
     D21 (GPIO21) … シフト N
@@ -68,7 +70,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.2"
+#define FW_VER "2.5.3"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -77,7 +79,7 @@ static const gpio_num_t PIN_CAN_RX = GPIO_NUM_26;
 static const int PIN_SPEED = 27;
 static const int PIN_SPDO  = 33;
 static const int PIN_LED   = 2;
-// D32（スモール）は 2.4 から使わない
+static const int PIN_REV   = 32;                     // バックランプの線（2.5.3）
 static const int PIN_RPM   = 14;
 static const int PIN_SFT[4] = {18, 19, 21, 22};          // P R N D
 static const uint8_t SFT_CODE[4] = {0x80, 0x40, 0x20, 0x10};
@@ -476,6 +478,8 @@ float engineRpm() {
 }
 
 // ---------------------------------------------------------------- シフトの線（ばたつきを消す）
+Debounce dbRev = {PIN_REV, false, false, 0};
+bool revOff = false;              // rev off（保存）：バックランプの線を見ない
 Debounce dbSft[4] = {{PIN_SFT[0], false, false, 0}, {PIN_SFT[1], false, false, 0}, {PIN_SFT[2], false, false, 0}, {PIN_SFT[3], false, false, 0}};
 uint8_t lastShift = 0x00;
 
@@ -491,8 +495,12 @@ void dbUpdate(Debounce& d, uint32_t ms, uint32_t stableMs) {
 
 void readInputs() {
   uint32_t ms = millis();
+  dbUpdate(dbRev, ms, 100);
   for (int i = 0; i < 4; i++) dbUpdate(dbSft[i], ms, 50);
 }
+
+// バックランプの線が 12V（D32 が GND に落ちている）
+bool revOn() { return !revOff && dbRev.state; }
 
 // スモールの印：tail on の時だけ立てる（メーターが夜の明るさになる）
 bool tailOn() { return cfg.tailMode == 1; }
@@ -506,7 +514,7 @@ uint8_t shiftCode() {
   if (shiftTest >= 0) return (uint8_t)shiftTest;
   if (cfg.shiftMode == 4) return 0x00;
   if (cfg.shiftMode == 2) return cfg.shiftFixed;
-  if (cfg.shiftMode != 1) return kmhShift;          // 0：速度で
+  if (cfg.shiftMode != 1) return revOn() ? 0x40 : kmhShift;   // 0：速度で（バックランプが点いていれば R）
   int on = -1, cnt = 0;
   for (int i = 0; i < 4; i++) if (dbSft[i].state) { on = i; cnt++; }
   if (cnt == 1) lastShift = SFT_CODE[on];
@@ -647,6 +655,11 @@ float curKmh() {
 
 // 速度でシフト表示：2 km/h 以上で D。D のあと 0 km/h（0.5 未満）が 1 秒続いたら N。P は電源を入れた時だけ
 void kmhShiftTick() {
+  if (revOn()) {                                     // R の間：抜けた時に止まっていれば N（P には戻さない）
+    kmhShift = 0x20;
+    kmhZeroSince = 0;
+    return;
+  }
   float k = curKmh();
   if (k >= 2.0f) {
     kmhShift = 0x10;
@@ -855,7 +868,9 @@ void printStatus() {
     for (int i = 0; i < 4; i++) Con.printf(" %s=%s", SFT_NAME[i], dbSft[i].state ? "入" : "-");
     Con.printf("  どれも無い時 %02X\n", cfg.shiftOther);
   } else {
-    Con.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 4 ? "出さない" : cfg.shiftMode == 2 ? "固定" : "速度で（電源を入れたら P・走ると D・止まると N）");
+    if (cfg.shiftMode == 4 || cfg.shiftMode == 2) Con.printf("  シフト      ：%s（%02X）%s\n", shiftName(sc), sc, cfg.shiftMode == 4 ? "出さない" : "固定");
+    else Con.printf("  シフト      ：%s（%02X）速度で（電源で P・走ると D・止まると N）。バックランプの線（D32）%s\n", shiftName(sc), sc,
+                    revOff ? "は見ない（rev on で見る）" : dbRev.state ? "入＝R" : "-");
   }
   int sending = 0;
   for (int i = 0; i < NMSG; i++) if (!isOwn[i] && !isSkip[i]) sending++;
@@ -896,7 +911,8 @@ void printHelp() {
   Con.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
   Con.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
   Con.println("tail on         メーターを夜の明るさに（スモール点灯の印）。tail off で昼に戻す。覚えておく");
-  Con.println("shift kmh       シフト表示を速度で：電源を入れたら P、走ると D、止まると N（最初はこれ）");
+  Con.println("shift kmh       シフト表示を速度で：電源を入れたら P、走ると D、止まると N。バックランプの線が 12V なら R（最初はこれ）");
+  Con.println("rev off         バックランプの線（D32）を見ない。rev on で見る（最初は見る）");
   Con.println("shift off       シフト表示を出さない");
   Con.println("shift auto      シフト表示を P・R・N・D の線で");
   Con.println("shift d         シフト表示を固定（p r n d か 16進の値）");
@@ -1233,6 +1249,24 @@ void loadBt() {
   }
 }
 
+void loadRev() {
+  revOff = false;
+  if (prefs.begin("mxmeter2", true)) {
+    uint8_t v = 0;
+    if (prefs.getBytesLength("rev") == 1) prefs.getBytes("rev", &v, 1);
+    revOff = v == 1;
+    prefs.end();
+  }
+}
+
+void saveRev() {
+  if (prefs.begin("mxmeter2", false)) {
+    uint8_t v = revOff ? 1 : 0;
+    prefs.putBytes("rev", &v, 1);
+    prefs.end();
+  }
+}
+
 void saveBt() {
   if (prefs.begin("mxmeter2", false)) {
     uint8_t v = btOff ? 1 : 0;
@@ -1351,6 +1385,11 @@ void handle(String s) {
     } else {
       Con.printf("Bluetooth：%s\n", btStateText());
     }
+  }
+  else if (c == "rev") {
+    if (a1 == "off") { revOff = true; saveRev(); }
+    else if (a1 == "on") { revOff = false; saveRev(); }
+    Con.printf("バックランプの線（D32）：%s\n", revOff ? "見ない（rev on で見る）" : dbRev.state ? "見る。今は入（R）" : "見る。今は -");
   }
   else if (c == "reboot") {
     Con.println("再起動する");
@@ -1547,6 +1586,8 @@ void handle(String s) {
     btOff = false;
     saveBt();
     btLaunch();
+    revOff = false;
+    saveRev();
     Con.println("設定を最初に戻しました（変換で動いています）");
   }
   else Con.println("? 分からないコマンド（help で一覧）");
@@ -1590,12 +1631,14 @@ void setup() {
   pinMode(PIN_SPEED, INPUT_PULLUP);
   pinMode(PIN_SPDO, INPUT_PULLUP);
   pinMode(PIN_RPM, INPUT_PULLUP);
+  pinMode(PIN_REV, INPUT_PULLUP);
   for (int i = 0; i < 4; i++) pinMode(PIN_SFT[i], INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PIN_SPEED), isrSpeed, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_SPDO), isrSpdo, FALLING);
   attachInterrupt(digitalPinToInterrupt(PIN_RPM), isrRpm, FALLING);
   loadCfg();
   loadBt();
+  loadRev();
   kmhShift = 0x80;           // 電源を入れたら P
   kmhZeroSince = 0;
   canBegin(cfg.kbps);
