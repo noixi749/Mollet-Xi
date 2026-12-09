@@ -1,10 +1,38 @@
-結果 OK（success）
-時刻 2026-12-09 22:32
-ファーム 2.4.0
-コミット b259a8c
-アプリ 331440 バイト・全部入り 396976 バイト
-Sketch uses 331285 bytes (25%) of program storage space. Maximum is 1310720 bytes.
+結果 失敗（failure）
+時刻 2026-12-09 22:48
+ファーム 2.5.0
+コミット 59a1595
+コンパイルできなかった。前の .bin はそのまま
 
 --- コンパイルの記録（最後の方） ---
-Sketch uses 331285 bytes (25%) of program storage space. Maximum is 1310720 bytes.
-Global variables use 24684 bytes (7%) of dynamic memory, leaving 302996 bytes for local variables. Maximum is 327680 bytes.
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:169:17: warning: 'BluetoothSerial' is deprecated: BluetoothSerial won't be supported in version 4.0.0 by default [-Wdeprecated-declarations]
+  169 | BluetoothSerial SerialBT;
+      |                 ^~~~~~~~
+In file included from /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:67:
+/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/BluetoothSerial/src/BluetoothSerial.h:38:88: note: declared here
+   38 | class [[deprecated("BluetoothSerial won't be supported in version 4.0.0 by default")]] BluetoothSerial : public Stream {
+      |                                                                                        ^~~~~~~~~~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:251:6: error: ambiguating new declaration of 'void btStart()'
+  251 | void btStart() {
+      |      ^~~~~~~
+In file included from /home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32/esp32-hal.h:127,
+                 from /home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32/Arduino.h:44,
+                 from /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:64:
+/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32/esp32-hal-bt.h:45:6: note: old declaration 'bool btStart()'
+   45 | bool btStart();
+      |      ^~~~~~~
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:251:6: error: ambiguating new declaration of 'void btStart()'
+  251 | void btStart() {
+      |      ^~~~~~~
+/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/cores/esp32/esp32-hal-bt.h:45:6: note: old declaration 'bool btStart()'
+   45 | bool btStart();
+      |      ^~~~~~~
+
+[92mUsed library[0m    [92mVersion[0m [90mPath[0m
+[93mPreferences[0m     3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/Preferences[0m
+[93mUpdate[0m          3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/Update[0m
+[93mBluetoothSerial[0m 3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/BluetoothSerial[0m
+
+[92mUsed platform[0m [92mVersion[0m [90mPath[0m
+[93mesp32:esp32[0m   3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13[0m
+Error during build: exit status 1
