@@ -8,8 +8,8 @@
     ・ほか    LA300S の実車で記録した「止まってアイドリング中・異常なし」の中身を、
               記録と同じ間隔で 36 種類流し続ける。メーターは全部のコンピュータが
               つながっていると思うので、警告灯を点けない
-    ・スモール（2.4）いつも消灯で固定。0x080 と 0x04A のスモールの印はいつも消して送る
-              （メーターはいつも昼の明るさ）。スモールの線は読まない
+    ・スモール（2.5.1）線は読まない。tail on でメーターを夜の明るさ（0x080 と 0x04A のスモールの印を立てる）、
+              tail off で昼の明るさ（最初は off）。どちらも覚えておく
     ・シフト  L500V の P・R・N・D の線 → 0x05A（メーターのシフト表示）。つながなければ表示なし
     ・メーター自身が出している ID は、聞こえたら自動で送るのをやめる（覚えておく）
     ・タコ（2.1）プラグコードに巻いた線の火花 → 回転数。tachoid で選んだ車速の ID だけに
@@ -67,7 +67,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.0"
+#define FW_VER "2.5.1"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -270,7 +270,7 @@ struct Config {
   uint8_t  autorun;       // 1＝電源を入れたら変換
   uint16_t spdoPpk;       // メーター 10番の 1km あたりのパルス数
   float    adj;           // 車速の補正 %
-  uint8_t  tailMode;      // 2.4 から使わない（いつも消灯）。設定の形を変えないために残す
+  uint8_t  tailMode;      // 1 tail on（夜の明るさ）、2 tail off（昼）。線は 2.4 から読まない
   uint8_t  shiftMode;     // 0 出さない（00）、1 線で、2 固定
   uint8_t  shiftFixed;    // 固定の時の値
   uint8_t  shiftOther;    // 線の時、P・R・N・D どれも来ない（2・L）時の値
@@ -350,7 +350,7 @@ void loadCfg() {
   if (cfg.rpmPpr10 < 5 || cfg.rpmPpr10 > 80) cfg.rpmPpr10 = 5;
   if (cfg.tachoMode > 1) cfg.tachoMode = 0;
   cfg.tachoMask &= 0x0F;
-  cfg.tailMode = 2;                 // スモールはいつも消灯（2.4）
+  if (cfg.tailMode != 1) cfg.tailMode = 2;   // 2.3 の「線で」（0）は消灯
   applyLists();
 }
 
@@ -492,6 +492,9 @@ void readInputs() {
   uint32_t ms = millis();
   for (int i = 0; i < 4; i++) dbUpdate(dbSft[i], ms, 50);
 }
+
+// スモールの印：tail on の時だけ立てる（メーターが夜の明るさになる）
+bool tailOn() { return cfg.tailMode == 1; }
 
 int shiftTest = -1;    // shifttest の間だけ使う値
 
@@ -654,7 +657,7 @@ void buildFrame(int i, float kmh, uint8_t* d) {
       case 0x080:
         d[0] = v >> 8;
         d[1] = v & 0xFF;
-        d[2] &= ~0x40;                  // スモール：いつも消灯（2.4）
+        d[2] = (d[2] & ~0x40) | (tailOn() ? 0x40 : 0x00);   // スモール（tail on／off）
         break;
       case 0x021:
         d[1] = v >> 8;
@@ -669,7 +672,7 @@ void buildFrame(int i, float kmh, uint8_t* d) {
         putWheels(d, k);
         break;
       case 0x04A:
-        d[0] &= ~0x01;                  // スモール：いつも消灯（2.4）
+        d[0] = (d[0] & ~0x01) | (tailOn() ? 0x01 : 0x00);   // スモール（tail on／off）
         break;
       case 0x05A:
         d[0] = shiftCode();
@@ -821,7 +824,7 @@ void printStatus() {
     Con.print(cfg.tachoMode ? "に回転 ÷ 100 を入れている" : "（tacho on で使う）");
   }
   Con.println();
-  Con.println("  スモール    ：消灯（いつも消灯に固定）");
+  Con.printf("  スモール    ：%s（tail on／off。線は読まない）\n", tailOn() ? "点灯＝メーターは夜の明るさ" : "消灯＝メーターは昼の明るさ");
   Con.printf("  Bluetooth   ：%s\n", btStateText());
   uint8_t sc = shiftCode();
   if (cfg.shiftMode == 1) {
@@ -869,6 +872,7 @@ void printHelp() {
   Con.println("stop            何も送らない（メーターの警告灯が点くはず）");
   Con.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
   Con.println("check           0→20→40→60→80→100 km/h を 3 秒ずつ（メーターと 10番を見る）");
+  Con.println("tail on         メーターを夜の明るさに（スモール点灯の印）。tail off で昼に戻す。覚えておく");
   Con.println("shift off       シフト表示を出さない（最初はこれ）");
   Con.println("shift auto      シフト表示を P・R・N・D の線で");
   Con.println("shift d         シフト表示を固定（p r n d か 16進の値）");
@@ -1386,7 +1390,9 @@ void handle(String s) {
   }
   else if (c == "check") doCheck();
   else if (c == "tail") {
-    Con.println("スモールはいつも消灯に固定してある（2.4.0 から。スモールの線は読まない）");
+    if (a1 == "on") { cfg.tailMode = 1; saveCfg(); }
+    else if (a1 == "off") { cfg.tailMode = 2; saveCfg(); }
+    Con.println(tailOn() ? "スモール点灯：メーターは夜の明るさ（tail off で昼に戻す）" : "スモール消灯：メーターは昼の明るさ（tail on で夜の明るさ）");
   }
   else if (c == "shift" && n >= 2) {
     if (a1 == "off") cfg.shiftMode = 0;
