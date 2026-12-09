@@ -248,7 +248,7 @@ void btInitTask(void*) {
 }
 
 // Bluetooth は別の仕事（core 0）で動かし始める。loop は待たずに CAN を流し続ける
-void btStart() {
+void btLaunch() {
   if (btReady || btStarting || btOff) return;
   btStarting = true;
   if (xTaskCreatePinnedToCore(btInitTask, "btinit", 6144, NULL, 1, NULL, 0) != pdPASS) btStarting = false;
@@ -1318,7 +1318,7 @@ void handle(String s) {
     } else if (a1 == "on") {
       btOff = false;
       saveBt();
-      btStart();
+      btLaunch();
       Con.println("Bluetooth を動かす（名前 " BT_NAME "。スマホの Bluetooth の設定でペアリングしてからつなぐ）");
     } else {
       Con.printf("Bluetooth：%s\n", btStateText());
@@ -1515,7 +1515,7 @@ void handle(String s) {
     setMode(M_RUN);
     btOff = false;
     saveBt();
-    btStart();
+    btLaunch();
     Con.println("設定を最初に戻しました（変換で動いています）");
   }
   else Con.println("? 分からないコマンド（help で一覧）");
@@ -1568,7 +1568,7 @@ void setup() {
   canBegin(cfg.kbps);
   // メーターは電源が入ってすぐ周りを探すので、待たずにすぐ流し始める
   setMode(cfg.autorun ? M_RUN : M_IDLE);
-  btStart();                 // Bluetooth は裏で動かし始める（CAN は待たない）
+  btLaunch();                 // Bluetooth は裏で動かし始める（CAN は待たない）
   Con.printf("\nMollet Xi メーター変換器 %s（LA300S の記録 36 種類）\n", FW_VER);
   Con.println(btOff ? "Bluetooth は止めている（bt on で動かす）" : "Bluetooth：" BT_NAME "（スマホからつなげる）");
   Con.println(cfg.autorun ? "変換で動いています（st で状態、help で一覧）" : "待機中（run で変換）");
