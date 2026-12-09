@@ -1,9 +1,9 @@
 結果 OK（success）
-時刻 2026-12-09 22:54
-ファーム 2.5.0
-コミット ab0e75a
-アプリ 1131248 バイト・全部入り 1196784 バイト
-Sketch uses 1131097 bytes (57%) of program storage space. Maximum is 1966080 bytes.
+時刻 2026-12-10 00:15
+ファーム 2.5.1
+コミット 09aa26f
+アプリ 1131680 バイト・全部入り 1197216 バイト
+Sketch uses 1131529 bytes (57%) of program storage space. Maximum is 1966080 bytes.
 
 --- コンパイルの記録（最後の方） ---
 /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Meter/MolletXi_Meter.ino:169:17: warning: 'BluetoothSerial' is deprecated: BluetoothSerial won't be supported in version 4.0.0 by default [-Wdeprecated-declarations]
@@ -13,5 +13,5 @@ In file included from /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Me
 /home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/BluetoothSerial/src/BluetoothSerial.h:38:88: note: declared here
    38 | class [[deprecated("BluetoothSerial won't be supported in version 4.0.0 by default")]] BluetoothSerial : public Stream {
       |                                                                                        ^~~~~~~~~~~~~~~
-Sketch uses 1131097 bytes (57%) of program storage space. Maximum is 1966080 bytes.
+Sketch uses 1131529 bytes (57%) of program storage space. Maximum is 1966080 bytes.
 Global variables use 65576 bytes (20%) of dynamic memory, leaving 262104 bytes for local variables. Maximum is 327680 bytes.

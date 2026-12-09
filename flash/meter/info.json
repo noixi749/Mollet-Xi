@@ -1,16 +1,16 @@
 {
-  "version": "2.5.0",
-  "time": "2026-12-09 22:54",
-  "commit": "ab0e75a",
+  "version": "2.5.1",
+  "time": "2026-12-10 00:15",
+  "commit": "09aa26f",
   "core": "3.3.13",
   "files": {
     "MolletXi_Meter.merged.bin": {
-      "size": 1196784,
-      "md5": "7c8c4655fa63537e86e89a074a2d76a4"
+      "size": 1197216,
+      "md5": "d260d91ba1a91b30158b3c1c2637f514"
     },
     "MolletXi_Meter.bin": {
-      "size": 1131248,
-      "md5": "d3d79b9f4259d28300e695b340ffd14b"
+      "size": 1131680,
+      "md5": "dbf7d52765231b0b7a87864df7c4156b"
     },
     "bootloader.bin": {
       "size": 25344,
