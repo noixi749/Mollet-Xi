@@ -7,6 +7,8 @@
     ・車速    L500V の車速センサーのパルス → 0x080・0x021・0x052・0x055 の 4 か所
               （2.5.4）目が疲れないように：1 回転の倍数で平均して、smooth 秒（最初 0.5）でなめらかにし、
               0.4 km/h より小さい揺れはメーターに出さない。止まったらすぐ 0
+    ・距離計（2.5.5）メーターの距離計は車速ではなく「距離の数」で進む：0x028 D1 と 0x05A D6 の 6 ビットの回る数。
+              LA300S の走行の記録で 1km あたり約 5100。送っている速さから作って流す（odoadd もこれで進む）
     ・ほか    LA300S の実車で記録した「止まってアイドリング中・異常なし」の中身を、
               記録と同じ間隔で 36 種類流し続ける。メーターは全部のコンピュータが
               つながっていると思うので、警告灯を点けない
@@ -72,7 +74,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.4"
+#define FW_VER "2.5.5"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -99,7 +101,7 @@ struct Msg {
 static const Msg TABLE[] = {
   {0x020, 3,   12, 0, {0x00, 0x00, 0x00}},
   {0x021, 8,   12, 1, {0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x69}},  // D1-2 車速、D0 0x20 ブレーキ
-  {0x028, 3,   18, 0, {0x00, 0x00, 0x00}},                                // D0 上 3 ビット：IG ON の球切れ確認
+  {0x028, 3,   18, 0, {0x00, 0x00, 0x00}},                                // D0 上 3 ビット：IG ON の球切れ確認、D1 距離の数
   {0x040, 8,   16, 1, {0x04, 0x0A, 0x02, 0x12, 0xFF, 0x00, 0xA1, 0x0A}},  // D0-1 回転 × 0.78125
   {0x042, 8,   16, 1, {0x00, 0x00, 0x00, 0x54, 0x46, 0x04, 0x00, 0xE8}},
   {0x044, 8,   16, 1, {0x01, 0x24, 0xED, 0x00, 0x00, 0x40, 0x02, 0xA0}},
@@ -112,7 +114,7 @@ static const Msg TABLE[] = {
   {0x04F, 8,   16, 1, {0x32, 0x00, 0x00, 0x00, 0x00, 0x3F, 0xFF, 0xC7}},
   {0x052, 8,   16, 1, {0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x9A}},  // D4-5 車速、D3 0x80 動いている
   {0x055, 8,   18, 1, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5D}},  // 車輪速 13 ビット × 4
-  {0x05A, 8,   33, 1, {0x80, 0x00, 0xF0, 0x1F, 0xFB, 0x00, 0x00, 0xEC}},  // D0 シフト
+  {0x05A, 8,   33, 1, {0x80, 0x00, 0xF0, 0x1F, 0xFB, 0x00, 0x00, 0xEC}},  // D0 シフト、D6 距離の数
   {0x060, 8,   16, 1, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1E, 0x86}},
   {0x062, 8,   66, 1, {0x82, 0x00, 0x20, 0x02, 0xAA, 0x8A, 0xAB, 0xED}},
   {0x06B, 4,   24, 1, {0x00, 0x00, 0x00, 0x6F}},
@@ -676,6 +678,25 @@ void speedTick() {
   if (d >= 0.4f || d <= -0.4f) kmhShown = kmhSmooth;
 }
 
+// 距離の数（2.5.5）：送っている速さ（なめらかにした平均。0.4 の揺れ止めは使わない）を積み上げる
+static const double DIST_PER_KM = 5100.0;
+double distCnt = 0;
+uint32_t distUs = 0;
+
+void distTick() {
+  uint32_t now = micros();
+  float k = mode == M_SEND ? fixedKmh : mode == M_RUN ? kmhSmooth : 0.0f;
+  if (distUs && k > 0) {
+    float dt = (float)(uint32_t)(now - distUs) / 1e6f;
+    if (dt > 0.2f) dt = 0.2f;
+    distCnt += (double)k * dt / 3600.0 * DIST_PER_KM;
+    if (distCnt >= 1048576.0) distCnt -= 1048576.0;  // 64 の倍数で引く（下 6 ビットは変わらない）
+  }
+  distUs = now;
+}
+
+uint8_t distByte() { return (uint8_t)((uint32_t)distCnt & 0x3F); }
+
 float curKmh() {
   if (mode == M_SEND) return fixedKmh;
   if (mode == M_RUN) return kmhShown;
@@ -740,6 +761,10 @@ void buildFrame(int i, float kmh, uint8_t* d) {
         break;
       case 0x05A:
         d[0] = shiftCode();
+        d[6] = distByte();              // 距離の数（2.5.5）
+        break;
+      case 0x028:
+        d[1] = distByte();              // 距離の数（2.5.5）。メーターの距離計はこれで進む
         break;
       case 0x180:
         d[0] &= ~0x01;                  // 運転席ベルト：いつも「付けている」
@@ -826,6 +851,7 @@ void rxDrain() {
 void tick() {
   readInputs();
   speedTick();
+  distTick();
   odoTick();
   kmhShiftTick();
   txTick();
