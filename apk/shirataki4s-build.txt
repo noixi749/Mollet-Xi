@@ -1,7 +1,7 @@
 結果 OK
-時刻 2026-12-10 15:36
-版 1.0.0
-コミット 51c3299
+時刻 2026-12-10 16:04
+版 1.1.0
+コミット 7ad8c6b
 大きさ 74620 バイト
 署名 仮の鍵（毎回ちがう。入れ直す時は前のをアンインストール）
 
@@ -19,6 +19,6 @@ Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) wi
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner sign --ks build-shirataki4s/key.p12 --ks-pass pass:kakeru-debug --ks-key-alias kakeru --out build-shirataki4s/Shirataki4S.apk build-shirataki4s/aligned.apk
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner verify --print-certs build-shirataki4s/Shirataki4S.apk
 Signer #1 certificate DN: CN=Naohisa Akiyama
-Signer #1 certificate SHA-256 digest: 7c24ec8ed0b21fadbc04979394c2aa1d59b67f48de360421b4b05440c8d75caf
-Signer #1 certificate SHA-1 digest: 84cfaeccfb7db7dbe0e0a600c90831673d174c27
-Signer #1 certificate MD5 digest: 0a3f435b111358aa7ef977fcd62f0d9d
+Signer #1 certificate SHA-256 digest: 15ec71549a9c80c145fb030d8f746bd56d60ba582eaa7fb1d7b1543f386f2953
+Signer #1 certificate SHA-1 digest: 94f7eca6c54785e1193181e404d12bd8163a5ffe
+Signer #1 certificate MD5 digest: df7266dacfcacde578035abfcf76e00c
