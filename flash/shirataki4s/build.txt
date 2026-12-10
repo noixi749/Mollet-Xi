@@ -1,0 +1,47 @@
+結果 失敗（failure）
+時刻 2026-12-11 00:31
+ファーム 1.0.0
+コミット 9070e43
+コンパイルできなかった。前の .bin はそのまま
+
+--- コンパイルの記録（最後の方） ---
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore7processEy':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:183:(.iram1.4[_ZN7IgnCore7processEy]+0x44): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7processEy
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore4fireEyR7IgnSlot':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:223:(.iram1.4[_ZN7IgnCore7processEy]+0xe0): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7processEy
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore7onPulseEy':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:86:(.iram1.3[_ZN7IgnCore7onPulseEy]+0xa3): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7onPulseEy
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZNK7IgnCore3rpmEv':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:76:(.iram1.3[_ZN7IgnCore7onPulseEy]+0xd3): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x4)
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore4degTElm':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:59:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x163): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7onPulseEy
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:62:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x169): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x8)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:63:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x178): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0xc)
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore7onPulseEy':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:129:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x18c): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x10)
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore4degTElm':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:59:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x1ed): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7onPulseEy
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:62:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x1f3): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x8)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:63:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x201): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0xc)
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore7onPulseEy':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:173:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x2a4): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x10)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:118:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x2d8): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x14)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:118:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x2fb): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x18)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:134:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x32b): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7onPulseEy
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore4degTElm':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:62:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x331): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x8)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:63:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x33f): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0xc)
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore7onPulseEy':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:145:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x3c1): dangerous relocation: l32r: literal placed after use: .literal._ZN7IgnCore7onPulseEy
+/home/runner/.cache/arduino/sketches/359DEF2B6A21A226DFEEC87D430F0302/sketch/MolletXi_Shirataki4S.ino.cpp.o: in function `_ZN7IgnCore4degTElm':
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:62:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x3c7): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0x8)
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_Shirataki4S/IgnCore.h:63:(.iram1.3[_ZN7IgnCore7onPulseEy]+0x3d5): dangerous relocation: l32r: literal placed after use: (.literal._ZN7IgnCore7onPulseEy+0xc)
+collect2: error: ld returned 1 exit status
+
+[92mUsed library[0m [92mVersion[0m [90mPath[0m
+[93mPreferences[0m  3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/Preferences[0m
+[93mBLE[0m          3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13/libraries/BLE[0m
+
+[92mUsed platform[0m [92mVersion[0m [90mPath[0m
+[93mesp32:esp32[0m   3.3.13  [90m/home/runner/.arduino15/packages/esp32/hardware/esp32/3.3.13[0m
+Error during build: exit status 1
