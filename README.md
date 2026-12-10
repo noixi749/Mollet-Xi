@@ -54,6 +54,14 @@ https://noixi749.github.io/Mollet-Xi/flash/#meter
 - スマホは書き込む君で `MolletXi_Meter.merged.bin` を、パソコンは書き込みページのボタンで。どちらも変換器の設定は消えません。
 - うまく作れなかった時は `flash/meter/build.txt` にコンパイルの記録が残ります。
 
+## SHIRATAKI 4スト（L500V の点火）
+
+- デスビのピックアップを読んで、回転×負圧のマップ（12×8）の進角で火を飛ばす ESP32 の箱。SHIRATAKI 基板（J1・D5・C4・J6・ESP32 のヘッダ）＋小さい基板（LM393・IGBT の駆動・負圧センサー）。
+- ファーム：https://noixi749.github.io/Mollet-Xi/flash/#shirataki4s（元のファイルは `firmware/MolletXi_Shirataki4S/`、配線は `使い方.txt`）
+- アプリ：[Shirataki4S.apk](https://noixi749.github.io/Mollet-Xi/apk/Shirataki4S.apk)（1.0.0）。Bluetooth でつないで、今どのマスを走っているかを見ながらマップを書きかえる。書きかえはすぐ効き、エンジンが止まった時に箱が覚える。箱なしで遊べる「デモ」付き。
+- 最初は「固定 10°」で動く。アプリの「設定」→「位置合わせ」でタイミングライトを当ててから「マップ」にする。
+- `app/shirataki4s/` を変えて main に置くと `apk/Shirataki4S.apk`、`firmware/MolletXi_Shirataki4S/` を変えると `flash/shirataki4s/` を GitHub Actions が作る。
+
 ## マップ見る君
 
 - L500V の回転（コイルの −）と負圧を読んで、点火マップの上で今どこを走っているかをスマホに出す ESP32 の箱。点火はさわらない（見るだけ）。

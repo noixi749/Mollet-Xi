@@ -46,7 +46,7 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
 <body>
 <main>
   <header><img src="../icon-192.png" alt=""><div><h1>Mollet Xi 書き込みページ</h1></div></header>
-  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a>　<a href="#start">エンジンかける君 ↓</a>　<a href="#mapmon">マップ見る君 ↓</a></p>
+  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a>　<a href="#start">エンジンかける君 ↓</a>　<a href="#mapmon">マップ見る君 ↓</a>　<a href="#shirataki4s">SHIRATAKI 4スト ↓</a></p>
 
   <section class="card">
     <h2>CATロガー <span class="ver">1.1.0</span></h2>
@@ -157,6 +157,37 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
     document.getElementById('sVer').textContent = j.version;
     document.getElementById('sInfo').textContent = '（' + j.time + ' に作成）';
   }).catch(() => { document.getElementById('sNone').hidden = false; });
+  </script>
+
+  <section class="card" id="shirataki4s">
+    <h2>SHIRATAKI 4スト（L500V の点火） <span class="ver" id="xVer">—</span></h2>
+    <p>デスビのピックアップを読んで、回転×負圧のマップの進角で火を飛ばす ESP32 のファーム。アプリ「SHIRATAKI 4スト」（Bluetooth）で、走りながらマップを書きかえられます。<span class="note" id="xInfo"></span></p>
+    <div class="warn" id="xNone" hidden>まだ GitHub がファームを作っている途中です。5 分くらいたってから、このページを読み込み直してください。</div>
+    <h3>スマホで書き込む（書き込む君）</h3>
+    <ol>
+      <li>下の「全部入りをダウンロード」で <code>MolletXi_Shirataki4S.merged.bin</code> を保存する</li>
+      <li>ESP32 をスマホに OTG でつなぐ（基板の J1 の 12V は外す）</li>
+      <li>書き込む君で「つなぐ」→「bin を選ぶ」→「書き込む」</li>
+      <li>モニタのタブで <code>st</code> を押して、版が上と同じか見る</li>
+    </ol>
+    <div class="act"><a class="btn" href="shirataki4s/MolletXi_Shirataki4S.merged.bin" download="MolletXi_Shirataki4S.merged.bin">全部入りをダウンロード（書き込む君用）</a></div>
+    <p class="note">書き込み直してもマップと設定は消えません。最初は「固定 10°」で動くので、アプリの「位置合わせ」でタイミングライトを当ててからマップにしてください。</p>
+    <h3>パソコンで書き込む</h3>
+    <div class="act">
+      <esp-web-install-button manifest="shirataki4s/manifest.json">
+        <button slot="activate" class="btn ghost">パソコンにつないで書き込む</button>
+        <div slot="unsupported" class="warn">このブラウザでは書き込めません。<b>パソコンの Chrome か Edge</b> か、スマホなら書き込む君で。</div>
+        <div slot="not-allowed" class="warn">このページは https で開いてください。</div>
+      </esp-web-install-button>
+    </div>
+    <p class="note">うまくいかなかった時の記録：<a href="shirataki4s/build.txt">build.txt</a></p>
+  </section>
+  <script>
+  fetch('shirataki4s/info.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { document.getElementById('xNone').hidden = false; return; }
+    document.getElementById('xVer').textContent = j.version;
+    document.getElementById('xInfo').textContent = '（' + j.time + ' に作成）';
+  }).catch(() => { document.getElementById('xNone').hidden = false; });
   </script>
 
   <section class="card" id="mapmon">
