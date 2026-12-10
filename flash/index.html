@@ -46,7 +46,7 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
 <body>
 <main>
   <header><img src="../icon-192.png" alt=""><div><h1>Mollet Xi 書き込みページ</h1></div></header>
-  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a>　<a href="#start">エンジンかける君 ↓</a></p>
+  <p class="sub">ロガーとメーター変換器の ESP32 に、ファームを書き込みます。Arduino IDE はいりません。<br><a href="#meter">メーター変換器はこちら ↓</a>　<a href="#start">エンジンかける君 ↓</a>　<a href="#mapmon">マップ見る君 ↓</a></p>
 
   <section class="card">
     <h2>CATロガー <span class="ver">1.1.0</span></h2>
@@ -157,6 +157,42 @@ esp-web-install-button:not(:defined) [slot] { display: none; }
     document.getElementById('sVer').textContent = j.version;
     document.getElementById('sInfo').textContent = '（' + j.time + ' に作成）';
   }).catch(() => { document.getElementById('sNone').hidden = false; });
+  </script>
+
+  <section class="card" id="mapmon">
+    <h2>マップ見る君 <span class="ver" id="pVer">—</span></h2>
+    <p>L500V の回転と負圧を読んで、SHIRATAKI のマップ（回転×負圧）の上で今どこを走っているかをスマホに出す ESP32 の箱。点火はさわらない（見るだけ）。ファームは GitHub が自動でコンパイルして、ここに置きます。<span class="note" id="pInfo"></span></p>
+    <div class="warn" id="pNone" hidden>まだ GitHub がファームを作っている途中です。5 分くらいたってから、このページを読み込み直してください。</div>
+    <h3>最初の 1 回：スマホで書き込む（書き込む君）</h3>
+    <ol>
+      <li>下の「全部入りをダウンロード」で <code>MolletXi_MapMon.merged.bin</code> を保存する</li>
+      <li>ESP32 をスマホに OTG でつなぐ（基板の J1 の 12V は外す）</li>
+      <li>書き込む君で「つなぐ」→「bin を選ぶ」→「書き込む」</li>
+      <li>モニタのタブで <code>st</code> を押して、版が上と同じか見る</li>
+    </ol>
+    <div class="act"><a class="btn" href="mapmon/MolletXi_MapMon.merged.bin" download="MolletXi_MapMon.merged.bin">全部入りをダウンロード（書き込む君用）</a></div>
+    <h3>2 回目から：Wi-Fi で更新</h3>
+    <ol>
+      <li>ネットのつながる所で <a href="mapmon/MolletXi_MapMon.bin" download="MolletXi_MapMon.bin">MolletXi_MapMon.bin</a> をスマホに落とす</li>
+      <li>スマホを Wi-Fi「MapMiru-L500V」（パスワード <code>molletxi</code>）につないで、http://192.168.4.1 →「設定」→「ファームを更新」で選ぶ</li>
+    </ol>
+    <p class="note">滞在（どのマスに何秒いたか）と、大気で合わせた分は消えません。</p>
+    <h3>パソコンで書き込む</h3>
+    <div class="act">
+      <esp-web-install-button manifest="mapmon/manifest.json">
+        <button slot="activate" class="btn ghost">パソコンにつないで書き込む</button>
+        <div slot="unsupported" class="warn">このブラウザでは書き込めません。<b>パソコンの Chrome か Edge</b> か、スマホなら書き込む君で。</div>
+        <div slot="not-allowed" class="warn">このページは https で開いてください。</div>
+      </esp-web-install-button>
+    </div>
+    <p class="note">うまくいかなかった時の記録：<a href="mapmon/build.txt">build.txt</a></p>
+  </section>
+  <script>
+  fetch('mapmon/info.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { document.getElementById('pNone').hidden = false; return; }
+    document.getElementById('pVer').textContent = j.version;
+    document.getElementById('pInfo').textContent = '（' + j.time + ' に作成）';
+  }).catch(() => { document.getElementById('pNone').hidden = false; });
   </script>
 
   <footer>Mollet Xi ∕ 製作者 Naohisa Akiyama ・ <a href="../">Mollet Xi アプリへ</a> ・ <a href="../nusumu/">データ盗む君</a></footer>
