@@ -1,9 +1,10 @@
 /*
-  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.0
+  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.1
   ----------------------------------------------------------------------
   役目：デスビのピックアップを読んで、回転×負圧のマップ（12×8）の進角で火を飛ばす。
         スマホ（アプリ「SHIRATAKI 4スト」・Bluetooth）で、今どのマスを走っているかを見ながら
-        マップの数字を書きかえられる。書きかえはすぐ効く。エンジンが止まった時に自動で覚える。
+        マップの数字を書きかえられる（1 マスずつ・まとめて・マップ全体の上げ下げ）。
+        書きかえはすぐ効く。エンジンが止まった時に自動で覚える。
 
   先にやること（車の方）
     ・デスビの遠心進角を止める（おもりが動かないように固定）。負圧進角のホースは外してふさぐ
@@ -44,7 +45,7 @@
 #define IGN_IRAM inline __attribute__((always_inline))
 #include "IgnCore.h"
 
-#define FW_VER "1.0.0"
+#define FW_VER "1.1.0"
 #define BLE_NAME "SHIRATAKI-4S"
 #define SVC_UUID "5a1e0001-7c4b-4d2a-9e51-736869726174"
 #define CMD_UUID "5a1e0002-7c4b-4d2a-9e51-736869726174"
@@ -86,6 +87,7 @@ struct Cfg {
   uint16_t cr = 500;    // これより下はクランキング扱い
   uint8_t edge = 0;     // 0 立ち下がり 1 立ち上がり
   int16_t ofs = 0;      // 負圧の補正（0.1kPa）
+  int16_t trim = 0;     // マップ全体の上げ下げ（0.1°、±10°）。マップの時だけ効く
 } cfg;
 
 static Preferences prefs;
@@ -172,7 +174,7 @@ static void update() {
   kpaNow = k;
 
   float a;
-  if (cfg.mode == 0) a = mapAdv(rpmNow, mapOk ? kpaNow : 100.0f);
+  if (cfg.mode == 0) a = mapAdv(rpmNow, mapOk ? kpaNow : 100.0f) + cfg.trim / 10.0f;
   else if (cfg.mode == 1) a = cfg.fix / 10.0f;
   else a = cfg.trig / 10.0f;
   if (a < 0) a = 0;
@@ -209,6 +211,7 @@ static void loadAll() {
     for (int l = 0; l < 8; l++)
       if (MAPH[r][l] > 90) MAPH[r][l] = 90;
   if (cfg.mode > 2) cfg.mode = 1;
+  if (cfg.trim < -100 || cfg.trim > 100) cfg.trim = 0;
 }
 static void saveAll() {
   prefs.putBytes("map", MAPH, sizeof(MAPH));
@@ -235,7 +238,8 @@ static String cfgJson() {
   String s = "{\"t\":\"cfg\",\"ver\":\"" FW_VER "\"";
   s += ",\"trig\":" + String(cfg.trig) + ",\"dw\":" + String(cfg.dw) + ",\"lim\":" + String(cfg.lim);
   s += ",\"mode\":" + String(cfg.mode) + ",\"fix\":" + String(cfg.fix) + ",\"cr\":" + String(cfg.cr);
-  s += ",\"edge\":" + String(cfg.edge) + ",\"ofs\":" + String(cfg.ofs) + ",\"dirty\":" + String(dirty ? 1 : 0) + "}";
+  s += ",\"edge\":" + String(cfg.edge) + ",\"ofs\":" + String(cfg.ofs) + ",\"trim\":" + String(cfg.trim);
+  s += ",\"dirty\":" + String(dirty ? 1 : 0) + "}";
   return s;
 }
 static String rowJson(int r) {
@@ -327,6 +331,16 @@ static String runCmd(String s) {
     dirty = true;
     return rowJson(r);
   }
+  if (c == "BAKE") {  // 全体の上げ下げをマップの数字に入れて、全体を 0 に戻す（点火は変わらない）
+    int d = (cfg.trim >= 0 ? cfg.trim + 2 : cfg.trim - 2) / 5;  // 0.1° → 0.5° 単位
+    for (int r = 0; r < 12; r++)
+      for (int l = 0; l < 8; l++) MAPH[r][l] = constrain((int)MAPH[r][l] + d, 0, 90);
+    cfg.trim = 0;
+    dirty = true;
+    rowsToSend = 0xFFF;
+    sendMapEnd = true;
+    return cfgJson();
+  }
   if (c == "DEF") { defaultMap(); dirty = true; rowsToSend = 0xFFF; sendMapEnd = true; return ""; }
   if (c == "CFG") {
     int p = a.indexOf(' ');
@@ -340,6 +354,7 @@ static String runCmd(String s) {
     else if (k == "fix") cfg.fix = constrain(v, 0, 450);
     else if (k == "cr") cfg.cr = constrain(v, 200, 1200);
     else if (k == "edge") { cfg.edge = v ? 1 : 0; attachPick(); }
+    else if (k == "trim") cfg.trim = constrain(v, -100, 100);
     else return "{\"t\":\"msg\",\"m\":\"知らない設定\"}";
     dirty = true;
     return cfgJson();
@@ -410,7 +425,7 @@ static void serialLoop() {
     if (!l.length()) continue;
     if (l == "help" || l == "?") {
       Serial.println("st … 今の値 / test 3000 … 3000rpm のつもりのパルスを出す（test 0 で止める）");
-      Serial.println("CFG? MAP? SET r c v ROW r v,... CFG trig 100 CFG mode 0 SAVE DEF CAL 100");
+      Serial.println("CFG? MAP? SET r c v ROW r v,... CFG trig 100 CFG mode 0 CFG trim 10 BAKE SAVE DEF CAL 100");
       continue;
     }
     if (l == "st") {
