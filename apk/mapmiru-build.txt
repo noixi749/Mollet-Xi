@@ -1,0 +1,24 @@
+結果 OK
+時刻 2026-12-10 14:52
+版 1.0.0
+コミット 8f16d44
+大きさ 58236 バイト
+署名 仮の鍵（毎回ちがう。入れ直す時は前のをアンインストール）
+
+--- 記録 ---
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 compile --dir app/mapmiru/res -o build-mapmiru/res.zip
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 link -I /usr/local/lib/android/sdk/platforms/android-34/android.jar --manifest app/mapmiru/AndroidManifest.xml -A app/mapmiru/assets -o build-mapmiru/base.apk build-mapmiru/res.zip --java build-mapmiru/gen
+$ javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -cp /usr/local/lib/android/sdk/platforms/android-34/android.jar -d build-mapmiru/classes app/mapmiru/src/com/noixi/mapmiru/MainActivity.java build-mapmiru/gen/com/noixi/mapmiru/R.java
+Note: app/mapmiru/src/com/noixi/mapmiru/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/d8 --release --min-api 26 --lib /usr/local/lib/android/sdk/platforms/android-34/android.jar --output build-mapmiru/dex build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$3.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$4.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$5.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$2.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$3.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$2.class build-mapmiru/classes/com/noixi/mapmiru/R$mipmap.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$4.class build-mapmiru/classes/com/noixi/mapmiru/R.class
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/zipalign -p -f 4 build-mapmiru/base.apk build-mapmiru/aligned.apk
+$ keytool -genkeypair -keystore build-mapmiru/key.p12 -storetype PKCS12 -storepass kakeru-debug -alias kakeru -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Naohisa Akiyama
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
+	for: CN=Naohisa Akiyama
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner sign --ks build-mapmiru/key.p12 --ks-pass pass:kakeru-debug --ks-key-alias kakeru --out build-mapmiru/MapMiru.apk build-mapmiru/aligned.apk
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner verify --print-certs build-mapmiru/MapMiru.apk
+Signer #1 certificate DN: CN=Naohisa Akiyama
+Signer #1 certificate SHA-256 digest: fdd2124ba36a854484ad688e2badc1e332dbc761df821ea0d6f0ccc5034dd018
+Signer #1 certificate SHA-1 digest: 31634900765c33ef1af5b7deb552defbb9c432b1
+Signer #1 certificate MD5 digest: cfa0b7dae79ef7a29d12b1ebcff62f1f
