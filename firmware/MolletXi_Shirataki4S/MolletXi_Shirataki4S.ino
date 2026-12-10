@@ -40,7 +40,8 @@
 #include <BLE2902.h>
 #include "soc/gpio_reg.h"
 
-#define IGN_IRAM IRAM_ATTR
+// 点火の決まりは割り込み（IRAM）の中に埋め込む（別の場所に置くとリンクでこける）
+#define IGN_IRAM inline __attribute__((always_inline))
 #include "IgnCore.h"
 
 #define FW_VER "1.0.0"
@@ -93,11 +94,11 @@ static IgnCore ign;
 static hw_timer_t *tmr = nullptr;
 
 // ---- 割り込み ----
-static inline void IRAM_ATTR setCoil(bool on) {
+static inline __attribute__((always_inline)) void setCoil(bool on) {
   if (on) REG_WRITE(GPIO_OUT_W1TS_REG, (1UL << PIN_COIL));
   else REG_WRITE(GPIO_OUT_W1TC_REG, (1UL << PIN_COIL));
 }
-static inline void IRAM_ATTR armAlarm() {
+static inline __attribute__((always_inline)) void armAlarm() {
   uint64_t a = ign.nextAlarm();
   if (a) timerAlarm(tmr, a, false, 0);
 }
