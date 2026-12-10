@@ -10,7 +10,14 @@ Mollet Xi マップ見る君 1.0.0（L500V・見るだけ）
 最初の 1 回：書き込みページ（flash/）の「マップ見る君」から MolletXi_MapMon.merged.bin を落として、書き込む君で書く。
 2 回目から：スマホを Wi-Fi「MapMiru-L500V」につないで http://192.168.4.1 →「設定」→「ファームを更新」で MolletXi_MapMon.bin を選ぶ。
 
-■ 見る
+■ 見る（アプリ）
+1. スマホで https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk を落として入れる
+2. 箱の電源を入れてアプリを開く。「MapMiru-L500V につなぎますか」と出たら「接続」
+   （Android 10 より古いスマホは、先に設定で Wi-Fi「MapMiru-L500V」につないでおく）
+3. つながると回転が出る。画面はつけっぱなしになる。「全画面」で横向き
+4. ファームの更新は「設定」→「ファームを更新」で MolletXi_MapMon.bin（merged じゃないほう）を選ぶ
+
+■ 見る（ブラウザ）
 1. スマホの Wi-Fi で「MapMiru-L500V」（パスワード molletxi）を選ぶ
    「インターネットにつながっていません」と出たら「このまま接続」
 2. Chrome で http://192.168.4.1 を開く

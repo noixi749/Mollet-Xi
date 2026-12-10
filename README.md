@@ -54,6 +54,14 @@ https://noixi749.github.io/Mollet-Xi/flash/#meter
 - スマホは書き込む君で `MolletXi_Meter.merged.bin` を、パソコンは書き込みページのボタンで。どちらも変換器の設定は消えません。
 - うまく作れなかった時は `flash/meter/build.txt` にコンパイルの記録が残ります。
 
+## マップ見る君
+
+- L500V の回転（コイルの −）と負圧を読んで、点火マップの上で今どこを走っているかをスマホに出す ESP32 の箱。点火はさわらない（見るだけ）。
+- ファーム：https://noixi749.github.io/Mollet-Xi/flash/#mapmon（元のファイルは `firmware/MolletXi_MapMon/`）
+- アプリ：[MapMiru.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk)（1.0.0）。開くと Wi-Fi「MapMiru-L500V」にアプリの中からつなぐ（最初の 1 回だけ「接続」を押す）。モバイルデータはそのまま使える。画面はつけっぱなし、「全画面」で横向き。ファームの更新もアプリの「設定」からできる。
+- `app/mapmiru/` を変えて main に置くと、GitHub Actions が `apk/MapMiru.apk` を作る（記録は `apk/mapmiru-build.txt`）。
+- ブラウザで見る時は、今までどおり Wi-Fi「MapMiru-L500V」につないで http://192.168.4.1 。
+
 ## APK の入れ方
 
 1. 上のリンクをスマホで開いてダウンロード
