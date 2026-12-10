@@ -1,10 +1,10 @@
 結果 OK（success）
-時刻 2026-12-11 00:36
-ファーム 1.0.0
-コミット 334e311
-アプリ 1151664 バイト・全部入り 1217200 バイト
-Sketch uses 1151520 bytes (36%) of program storage space. Maximum is 3145728 bytes.
+時刻 2026-12-11 01:05
+ファーム 1.1.0
+コミット 7ad8c6b
+アプリ 1152080 バイト・全部入り 1217616 バイト
+Sketch uses 1151924 bytes (36%) of program storage space. Maximum is 3145728 bytes.
 
 --- コンパイルの記録（最後の方） ---
-Sketch uses 1151520 bytes (36%) of program storage space. Maximum is 3145728 bytes.
-Global variables use 44084 bytes (13%) of dynamic memory, leaving 283596 bytes for local variables. Maximum is 327680 bytes.
+Sketch uses 1151924 bytes (36%) of program storage space. Maximum is 3145728 bytes.
+Global variables use 44100 bytes (13%) of dynamic memory, leaving 283580 bytes for local variables. Maximum is 327680 bytes.
