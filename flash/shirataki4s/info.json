@@ -1,16 +1,16 @@
 {
-  "version": "1.1.0",
-  "time": "2026-12-11 01:05",
-  "commit": "7ad8c6b",
+  "version": "1.2.0",
+  "time": "2026-12-12 02:27",
+  "commit": "216f4aa",
   "core": "3.3.13",
   "files": {
     "MolletXi_Shirataki4S.merged.bin": {
-      "size": 1217616,
-      "md5": "ee133edc268024bf4f8d1ac868aa7d45"
+      "size": 1222640,
+      "md5": "8a6054a719ef7817795fd46309422708"
     },
     "MolletXi_Shirataki4S.bin": {
-      "size": 1152080,
-      "md5": "b7e4502fa7cd691d9973e0b4d362d032"
+      "size": 1157104,
+      "md5": "8b842920a528da76fd10dfa7da12f839"
     },
     "bootloader.bin": {
       "size": 25344,
