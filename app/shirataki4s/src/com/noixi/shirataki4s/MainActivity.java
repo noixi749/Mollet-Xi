@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     boolean visible = false;
     final LinkedList<byte[]> queue = new LinkedList<>();
     String connState = "none";
+    android.media.ToneGenerator tone;  // 水温の警告の音
 
     @Override
     protected void onCreate(Bundle b) {
@@ -143,6 +144,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         closeGatt();
+        if (tone != null) { tone.release(); tone = null; }
         super.onDestroy();
     }
 
@@ -498,6 +500,19 @@ public class MainActivity extends Activity {
         public void vibrate(int ms) {
             Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (v != null) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        }
+
+        // 警告の音（アラームの音量で鳴らす。マナーモードでも鳴りやすい）
+        @JavascriptInterface
+        public void beep(final int ms) {
+            h.post(new Runnable() {
+                public void run() {
+                    try {
+                        if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100);
+                        tone.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, ms);
+                    } catch (Exception e) { /* 鳴らせない時は振動だけ */ }
+                }
+            });
         }
     }
 }

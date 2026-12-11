@@ -1,10 +1,11 @@
 /*
-  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.1
+  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.2
   ----------------------------------------------------------------------
   役目：デスビのピックアップを読んで、回転×負圧のマップ（12×8）の進角で火を飛ばす。
         スマホ（アプリ「SHIRATAKI 4スト」・Bluetooth）で、今どのマスを走っているかを見ながら
         マップの数字を書きかえられる（1 マスずつ・まとめて・マップ全体の上げ下げ）。
         書きかえはすぐ効く。エンジンが止まった時に自動で覚える。
+        水温（純正の水温センサー）もアプリに出す。温度はお湯と温度計で校正する。
 
   先にやること（車の方）
     ・デスビの遠心進角を止める（おもりが動かないように固定）。負圧進角のホースは外してふさぐ
@@ -24,6 +25,8 @@
     D25 (GPIO25) … コイル。2SC1815 → 2SA1015 → ISL9V3040 のゲート（D25 が HIGH でコイルに電気が流れる）
     D34 (GPIO34) … 負圧。MPX4250AP 1番 → 2.2kΩ → D34、D34 → 4.7kΩ → GND
     D35 (GPIO35) … 電池の電圧。IG 12V → 100kΩ → D35 → 22kΩ → GND（D35 と GND の間に 0.1µF）
+    D32 (GPIO32) … 水温。3V3 → 100Ω（1/4W）→ 水温センサーの線、センサーの線 → 10kΩ → D32、D32 → 0.1µF → GND
+                   （センサーが数kΩの物なら 100Ω の代わりに 1kΩ。アプリの「引き上げ抵抗」も合わせる）
     D2  (GPIO2)  … 基板の青い LED（点きっぱなし＝回っている、ゆっくり点滅＝待ち、速い点滅＝リミッター）
     VIN / GND    … SHIRATAKI 基板の MP1584（5.0V）
 
@@ -44,8 +47,9 @@
 // 点火の決まりは割り込み（IRAM）の中に埋め込む（別の場所に置くとリンクでこける）
 #define IGN_IRAM inline __attribute__((always_inline))
 #include "IgnCore.h"
+#include "WaterTemp.h"
 
-#define FW_VER "1.1.0"
+#define FW_VER "1.2.0"
 #define BLE_NAME "SHIRATAKI-4S"
 #define SVC_UUID "5a1e0001-7c4b-4d2a-9e51-736869726174"
 #define CMD_UUID "5a1e0002-7c4b-4d2a-9e51-736869726174"
@@ -56,6 +60,7 @@ static const int PIN_COIL = 25;
 static const int PIN_MAP = 34;
 static const int PIN_BATT = 35;
 static const int PIN_LED = 2;
+static const int PIN_WT = 32;
 
 static const uint32_t STALL_US = 500000;  // これだけパルスが来なければ止まっている
 
@@ -132,6 +137,17 @@ static bool cutNow = false;
 static uint32_t stopSince = 0;
 static uint32_t testRpm = 0;   // 机の上の試し（シリアルの test）
 static uint64_t testNext = 0;
+
+// ---- 水温 ----
+static WtCal wt;
+static float mvWt = 3300, rawWt = 4095;
+static bool wtOk = false;
+static float wtR = -1, wtC = 0;
+static void wtUpdate() {
+  wtR = rawWt > 4060 ? -1.0f : wtemp::ohms(mvWt, wt.pu);  // 振り切れ＝線が切れている
+  wtOk = wtR > 0;
+  if (wtOk) wtC = wtemp::temp(wt, wtR);
+}
 
 static float rawKpa(float mv) {  // MPX4250AP：Vout = 5V × (0.004 × kPa − 0.04)。D34 は 0.681 倍
   float vout = mv / (4.7f / (2.2f + 4.7f));
@@ -212,10 +228,17 @@ static void loadAll() {
       if (MAPH[r][l] > 90) MAPH[r][l] = 90;
   if (cfg.mode > 2) cfg.mode = 1;
   if (cfg.trim < -100 || cfg.trim > 100) cfg.trim = 0;
+  // 水温の校正は別に覚える（設定の形が変わっても消えないように）
+  if (prefs.getBytesLength("wt") == sizeof(WtCal)) prefs.getBytes("wt", &wt, sizeof(WtCal));
+  if (wt.pu < 10 || wt.pu > 20000) wt.pu = 100;
+  if (wt.n > wtemp::MAXP) wt.n = 0;
+  for (int i = 0; i < wt.n; i++)
+    if (!(wt.r[i] > 0.5f && wt.r[i] < 1e6f) || wt.t[i] < -400 || wt.t[i] > 1500) { wt.n = 0; break; }
 }
 static void saveAll() {
   prefs.putBytes("map", MAPH, sizeof(MAPH));
   prefs.putBytes("cfg", &cfg, sizeof(Cfg));
+  prefs.putBytes("wt", &wt, sizeof(WtCal));
   dirty = false;
 }
 
@@ -228,6 +251,7 @@ static char qBuf[8][200];
 static volatile uint8_t qHead = 0, qTail = 0;
 static uint16_t rowsToSend = 0;  // 送るマップの行（ビット）
 static bool sendMapEnd = false;
+static bool wtToSend = false;    // 水温の校正を送る
 
 static void notifyStr(const String &s) {
   if (!connected || !chSta) return;
@@ -239,6 +263,7 @@ static String cfgJson() {
   s += ",\"trig\":" + String(cfg.trig) + ",\"dw\":" + String(cfg.dw) + ",\"lim\":" + String(cfg.lim);
   s += ",\"mode\":" + String(cfg.mode) + ",\"fix\":" + String(cfg.fix) + ",\"cr\":" + String(cfg.cr);
   s += ",\"edge\":" + String(cfg.edge) + ",\"ofs\":" + String(cfg.ofs) + ",\"trim\":" + String(cfg.trim);
+  s += ",\"wpu\":" + String(wt.pu) + ",\"wn\":" + String(wt.n);
   s += ",\"dirty\":" + String(dirty ? 1 : 0) + "}";
   return s;
 }
@@ -247,12 +272,21 @@ static String rowJson(int r) {
   for (int l = 0; l < 8; l++) { if (l) s += ","; s += String(MAPH[r][l]); }
   return s + "]}";
 }
+static String wtJson() {  // 水温の校正：引き上げ抵抗と点 [抵抗Ω, 0.1℃]
+  String s = "{\"t\":\"wt\",\"pu\":" + String(wt.pu) + ",\"p\":[";
+  for (int i = 0; i < wt.n; i++) {
+    if (i) s += ",";
+    s += "[" + String(wt.r[i], 1) + "," + String(wt.t[i]) + "]";
+  }
+  return s + "]}";
+}
 static String statusJson() {
   String s = "{\"t\":\"s\",\"r\":" + String(rpmNow) + ",\"k\":" + String(lroundf(kpaNow * 10));
   s += ",\"a\":" + String(advNow) + ",\"v\":" + String(lroundf(mvBatt * (122.0f / 22.0f)));
   s += ",\"m\":" + String(cfg.mode) + ",\"c\":" + String(cutNow ? 1 : 0) + ",\"ms\":" + String(mapOk ? 1 : 0);
   s += ",\"dw\":" + String(dwNow) + ",\"mx\":" + String(rpmMax) + ",\"sp\":" + String(ign.sparks);
-  s += ",\"lt\":" + String(ign.lateFires) + ",\"rj\":" + String(ign.rejects) + ",\"d\":" + String(dirty ? 1 : 0) + "}";
+  s += ",\"lt\":" + String(ign.lateFires) + ",\"rj\":" + String(ign.rejects) + ",\"d\":" + String(dirty ? 1 : 0);
+  s += ",\"wo\":" + String(wtOk ? 1 : 0) + ",\"w\":" + String(wtOk ? lroundf(wtC * 10) : 0) + ",\"wr\":" + String(wtOk ? lroundf(wtR) : 0) + "}";
   return s;
 }
 static void msg(const char *m) { notifyStr(String("{\"t\":\"msg\",\"m\":\"") + m + "\"}"); }
@@ -376,6 +410,28 @@ static String runCmd(String s) {
     dirty = true;
     return cfgJson();
   }
+  if (c == "WT?") return wtJson();
+  if (c == "WCAL") {  // WCAL 温度（℃）… 今のセンサーの抵抗をこの温度として覚える
+    if (!wtOk) return "{\"t\":\"msg\",\"m\":\"水温センサーがつながっていません\"}";
+    if (!a.length()) return "{\"t\":\"msg\",\"m\":\"温度を入れて\"}";
+    float tc = a.toFloat();
+    if (tc < -20 || tc > 130) return "{\"t\":\"msg\",\"m\":\"温度は −20〜130℃ で\"}";
+    int e = wtemp::add(wt, wtR, (int16_t)lroundf(tc * 10));
+    if (e == 1) return "{\"t\":\"msg\",\"m\":\"前の点と抵抗がほとんど同じ。お湯の温度を変えてから\"}";
+    if (e == 2) return "{\"t\":\"msg\",\"m\":\"温度と抵抗の並びがおかしい。測り直して\"}";
+    wtUpdate();
+    dirty = true;
+    return wtJson();
+  }
+  if (c == "WCLR") { wt.n = 0; wtUpdate(); dirty = true; return wtJson(); }
+  if (c == "WPU") {  // 引き上げ抵抗（Ω）
+    int v = a.toInt();
+    if (v < 10 || v > 20000) return "{\"t\":\"msg\",\"m\":\"引き上げ抵抗は 10〜20000Ω で\"}";
+    wt.pu = v;
+    wtUpdate();
+    dirty = true;
+    return wtJson();
+  }
   if (c == "MAXR") { rpmMax = 0; return "{\"t\":\"msg\",\"m\":\"最高回転を消しました\"}"; }
   return "{\"t\":\"msg\",\"m\":\"知らない命令\"}";
 }
@@ -398,12 +454,19 @@ static void bleLoop() {
     notifyStr(cfgJson());
     rowsToSend = 0xFFF;
     sendMapEnd = true;
+    wtToSend = true;
   }
   if (rowsToSend && ms - tRow >= 25) {  // マップは 1 行ずつ
     tRow = ms;
     for (int r = 0; r < 12; r++)
       if (rowsToSend & (1 << r)) { notifyStr(rowJson(r)); rowsToSend &= ~(1 << r); break; }
     if (!rowsToSend && sendMapEnd) { sendMapEnd = false; tRow = ms; }
+    return;
+  }
+  if (wtToSend && !rowsToSend && !sendMapEnd && ms - tRow >= 25) {
+    wtToSend = false;
+    tRow = ms;
+    notifyStr(wtJson());
     return;
   }
   if (!rowsToSend && !sendMapEnd && ms - tSta >= 100) {  // 1 秒に 10 回
@@ -426,12 +489,15 @@ static void serialLoop() {
     if (l == "help" || l == "?") {
       Serial.println("st … 今の値 / test 3000 … 3000rpm のつもりのパルスを出す（test 0 で止める）");
       Serial.println("CFG? MAP? SET r c v ROW r v,... CFG trig 100 CFG mode 0 CFG trim 10 BAKE SAVE DEF CAL 100");
+      Serial.println("WT? WCAL 80（今の抵抗を 80℃ として覚える） WCLR（校正を消す） WPU 100（引き上げ抵抗Ω）");
       continue;
     }
     if (l == "st") {
       Serial.printf("SHIRATAKI 4スト %s  回転 %u  負圧 %.1fkPa(%s)  進角 %.1f°  ドエル %uus  電池 %.2fV  モード %u  火花 %u 遅れ %u 雑音 %u%s\n",
                     FW_VER, (unsigned)rpmNow, kpaNow, mapOk ? "OK" : "なし", advNow / 10.0f, (unsigned)dwNow, mvBatt * (122.0f / 22.0f) / 1000.0f,
                     (unsigned)cfg.mode, (unsigned)ign.sparks, (unsigned)ign.lateFires, (unsigned)ign.rejects, cutNow ? "  リミッター" : "");
+      if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、%.0fmV、校正 %u 点、引き上げ %uΩ）\n", wtC, wtR, mvWt, (unsigned)wt.n, (unsigned)wt.pu);
+      else Serial.printf("水温 センサーなし（%.0fmV）\n", mvWt);
       continue;
     }
     if (l.startsWith("test")) {
@@ -452,8 +518,10 @@ void setup() {
   pinMode(PIN_PICK, INPUT);  // 4.7kΩ で 3V3 へ引き上げてある
   pinMode(PIN_MAP, INPUT);
   pinMode(PIN_BATT, INPUT);
+  pinMode(PIN_WT, INPUT);
   analogSetPinAttenuation(PIN_MAP, ADC_11db);
   analogSetPinAttenuation(PIN_BATT, ADC_11db);
+  analogSetPinAttenuation(PIN_WT, ADC_11db);
   Serial.begin(115200);
   for (int r = 0; r < 12; r++) RAXF[r] = RAX[r];
   for (int l = 0; l < 8; l++) KAXF[l] = KAX[l];
@@ -461,6 +529,9 @@ void setup() {
   mvMap = analogReadMilliVolts(PIN_MAP);
   mvBatt = analogReadMilliVolts(PIN_BATT);
   mapOk = mvMap > 60.0f && mvMap < 3200.0f;
+  rawWt = analogRead(PIN_WT);
+  mvWt = analogReadMilliVolts(PIN_WT);
+  wtUpdate();
   update();
 
   tmr = timerBegin(1000000);  // 1MHz（1 つ＝1µs）
@@ -472,7 +543,7 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t tAdc = 0, tUpd = 0, tBat = 0, tLed = 0;
+  static uint32_t tAdc = 0, tUpd = 0, tBat = 0, tLed = 0, tWt = 0;
   uint32_t ms = millis();
   if (ms - tAdc >= 2) {
     tAdc = ms;
@@ -484,6 +555,14 @@ void loop() {
     tBat = ms;
     float mv = analogReadMilliVolts(PIN_BATT);
     mvBatt += (mv - mvBatt) * 0.1f;
+  }
+  if (ms - tWt >= 50) {  // 水温（ゆっくりでいい）
+    tWt = ms;
+    float raw = analogRead(PIN_WT);
+    float mv = analogReadMilliVolts(PIN_WT);
+    rawWt += (raw - rawWt) * 0.15f;
+    mvWt += (mv - mvWt) * 0.15f;
+    wtUpdate();
   }
   if (ms - tUpd >= 4) { tUpd = ms; update(); }
 

@@ -51,6 +51,13 @@ select{font-size:15px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;
 #devs div{padding:9px 6px;border-bottom:1px solid #222a33}
 #devs div:active{background:#1d232b}
 hr{border:0;border-top:1px solid #262d36;margin:10px 0}
+#vw.cold{color:#6fb4ff}#vw.near{color:#f0c828}#vw.hot{color:#ff4a3d}
+#wWarn{position:absolute;left:0;right:0;top:0;z-index:3;display:none;background:#b3221a;color:#fff;font-weight:800;font-size:clamp(20px,min(8vh,8.5vw),44px);text-align:center;padding:8px 6px 7px;line-height:1.1;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#wWarn.mute{font-size:clamp(16px,min(5vh,6vw),26px);padding:5px 6px}
+#wWarn.show,#wWarn.mute{display:block;animation:wb .9s steps(2,jump-none) infinite}
+@keyframes wb{50%{background:#5c0e09}}
+#wWarn small{display:block;font-size:13px;font-weight:500;opacity:.92;letter-spacing:0;margin-top:3px}
+#wPts{font-size:13px;color:#cfd6dd;margin:4px 0}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#222a33;border:1px solid #3a4452;padding:8px 14px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:90%}
 </style></head><body>
 <div id="app">
@@ -58,6 +65,7 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
   <div class="blk"><span class="lb">回転</span><span class="big" id="vr">----</span></div>
   <div class="blk"><span class="lb" id="lk">負圧</span><span class="mid" id="vk">--<span class="u">kPa</span></span></div>
   <div class="blk"><span class="lb">進角</span><span class="mid" id="va">--<span class="u">°</span></span></div>
+  <div class="blk"><span class="lb" id="lw">水温</span><span class="mid" id="vw">--<span class="u">℃</span></span></div>
   <div class="blk"><span class="lb">電池</span><span class="mid" id="vv">--<span class="u">V</span></span></div>
   <div id="right">
    <div id="st"><span id="modeTag">-</span> <span id="dot"></span><span id="stt">つないでいません</span></div>
@@ -65,7 +73,7 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
   </div>
  </div>
  <div id="bar"><div id="barf"></div></div>
- <div id="wrap"><canvas id="cv"></canvas></div>
+ <div id="wrap"><canvas id="cv"></canvas><div id="wWarn"></div></div>
  <div id="edit">
   <div id="selInfo">マスを押すと選べる</div>
   <button id="bMulti">複数</button>
@@ -107,6 +115,17 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
  <b>負圧センサー</b>
  <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button></div>
+ <hr>
+ <b>水温</b>
+ <div class="hint" id="wNow">-</div>
+ <div class="row"><label>警告の温度</label><input id="wThr" type="number" step="1" min="50" max="130"> ℃ <button id="bWThr">決める</button></div>
+ <div class="hint">これを超えると画面の上が赤く点滅して、音と振動で知らせる。赤い帯を押すと音が止まる（下がったらまた鳴るようになる）。</div>
+ <div class="row"><label>引き上げ抵抗</label><input id="wPu" type="number" step="1" min="10" max="20000"> Ω <button id="bWPu">箱に入れる</button></div>
+ <div class="hint">箱の 3V3 からセンサーの線につないだ抵抗。メーター用のセンサー（数十〜数百Ω）なら 100、コンピュータ用（数kΩ）なら 1000。校正の前に合わせておく。</div>
+ <div class="row"><label>温度計の温度</label><input id="wCalT" type="number" step="0.5"> ℃ <button id="bWCal">今をこの温度にする</button></div>
+ <div class="hint">センサーを外してお湯に入れ、温度計を並べる。センサーのネジの所から箱の GND に線をつなぐ（ワニ口でいい）。上の Ω の数字が落ち着いたら、温度計の温度を入れて押す。お湯の温度を変えて 2〜3 回（例：40℃・70℃・沸騰で 100℃）。点が多いほど正確。</div>
+ <div id="wPts">-</div>
+ <div class="row"><button id="bWClr" class="warn">校正を消す</button></div>
  <hr>
  <b>マップ</b>
  <div class="row"><button id="bRead">箱のマップを読む</button><button id="bSend">この画面のマップを箱に送る</button><button id="bDef" class="warn">最初のマップに戻す</button></div>
@@ -174,8 +193,9 @@ function setLocalEdit(v){localEdit=v;store('localEdit',v?'1':'0');}
 
 // ---- 状態 ----
 var conn='none', live={ok:false,r:0,k:100,a:0,v:0,m:-1,c:0,ms:0}, cfg=null, lastData=0;
-var demo=false, D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35};
+var demo=false, D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35,wt:75};
 var sel=[], multi=false, follow=false, trail=[], disp={x:-1,y:-1}, dirty=true;
+var wtc={pu:null,p:[]}, WTHR=parseFloat(load('wthr'))||100, warn={on:false,mute:false,last:0};
 
 function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none';},2200);}
 function send(s){if(demo)return false;if(!S4||conn!=='ready'){toast('箱につながっていません');return false;}return S4.sendRaw(s);}
@@ -198,9 +218,9 @@ function sgn(v){return (v>0?'+':v<0?'−':'±')+fmt(Math.abs(v));}
 // ---- 今の値（デモか箱か） ----
 function cur(){
  if(demo){var mode=cfg?cfg.mode:0;var a=mode===1?(cfg.fix/10):(mode===2?(cfg.trig/10):Math.max(0,Math.min(45,mapAdv(D.rpm,D.k)+trimX10()/10)));
-  return {ok:true,r:Math.round(D.rpm),k:D.k,a:a,v:14.1,ms:1,c:D.cut?1:0,m:mode};}
+  return {ok:true,r:Math.round(D.rpm),k:D.k,a:a,v:14.1,ms:1,c:D.cut?1:0,m:mode,wo:1,w:D.wt};}
  var fresh=Date.now()-lastData<1500;
- return {ok:fresh,r:live.r,k:live.k,a:live.a,v:live.v,ms:live.ms,c:live.c,m:live.m};
+ return {ok:fresh,r:live.r,k:live.k,a:live.a,v:live.v,ms:live.ms,c:live.c,m:live.m,wo:live.wo,w:live.w};
 }
 
 // ---- 描く ----
@@ -253,8 +273,31 @@ function showNums(){
  $('vv').innerHTML=(c.ok&&c.v?c.v.toFixed(1):'--')+'<span class="u">V</span>';
  var r=c.ok?Math.min(c.r,BMAX):0,f=$('barf');f.style.width=(r/BMAX*100)+'%';
  f.style.background=c.c?'#b03ad0':(r>=RED?'#e6322a':r>=YEL?'#f0c828':'#3cbe5a');
+ showWater(c);
  var m=c.ok?c.m:-1,mt=$('modeTag');mt.textContent=m===0?'マップ'+(trimH()?' '+sgn(trimH())+'°':''):m===1?'固定 '+(cfg?(cfg.fix/10):'')+'°':m===2?'パルスの所':'-';mt.className=m>=0?'m'+m:'';
 }
+// ---- 水温 ----
+function showWater(c){var e=$('vw'),ok=!!(c.ok&&c.wo);
+ e.innerHTML=(ok?(c.w<99.95?c.w.toFixed(1):Math.round(c.w)):'--')+'<span class="u">℃</span>';
+ e.className='mid'+(!ok?'':c.w>=WTHR?' hot':c.w>=WTHR-5?' near':c.w<60?' cold':'');
+ $('lw').textContent=c.ok&&!c.wo?'水温センサーなし':(ok&&!demo&&cfg&&cfg.wn===0?'水温（未校正）':'水温');
+ checkWarn(ok?c.w:null);}
+function checkWarn(w){var b=$('wWarn');
+ if(w!=null&&w<WTHR-3)warn.mute=false;
+ if(w!=null&&(w>=WTHR||(warn.on&&w>=WTHR-2))){warn.on=true;
+  b.innerHTML='水温 '+Math.round(w)+'℃ 高い！<small>'+(warn.mute?'音は止めてある':'ここを押すと音が止まる')+'</small>';b.className=warn.mute?'mute':'show';
+  var now=Date.now();if(!warn.mute&&now-warn.last>2500){warn.last=now;if(S4){if(S4.beep)S4.beep(700);S4.vibrate(450);}}}
+ else if(warn.on){warn.on=false;b.className='';}}
+$('wWarn').onclick=function(){warn.mute=true;var c=cur();checkWarn(c.ok&&c.wo?c.w:null);};
+function fillWt(){var p=(wtc.p||[]).slice().sort(function(a,b){return a[1]-b[1];});
+ $('wPts').innerHTML=p.length?'校正の点：'+p.map(function(q){return (q[1]/10).toFixed(1)+'℃ '+(q[0]<100?q[0].toFixed(1):Math.round(q[0]))+'Ω';}).join('　/　'):'校正の点：まだない（仮の曲線で出しているので目安）';
+ if(document.activeElement!==$('wPu')&&wtc.pu!=null)$('wPu').value=wtc.pu;}
+function fillWNow(){var t;
+ if(demo)t='デモ中（水温もデモ）';
+ else if(conn!=='ready'||Date.now()-lastData>1500)t='箱につながっていません';
+ else if(!live.wo)t='センサーがつながっていない（線が切れているか、引き上げ抵抗が付いていない）';
+ else t='今：センサー '+live.wr+'Ω → '+live.w.toFixed(1)+'℃（校正 '+(wtc.p?wtc.p.length:0)+' 点）';
+ $('wNow').textContent=t;}
 function status(){
  var t,col;
  if(demo){t='デモ（箱なし）';col='#4b9bff';}
@@ -276,7 +319,7 @@ window.onNative=function(type,arg){
  else if(type==='perm'){if(arg!=='ok')toast('Bluetooth の許可がいります');}
 };
 function onData(d){
- if(d.t==='s'){lastData=Date.now();live={ok:true,r:d.r,k:d.k/10,a:d.a/10,v:d.v/1000,m:d.m,c:d.c,ms:d.ms,dw:d.dw,mx:d.mx,sp:d.sp,lt:d.lt,rj:d.rj,d:d.d};
+ if(d.t==='s'){lastData=Date.now();live={ok:true,r:d.r,k:d.k/10,a:d.a/10,v:d.v/1000,m:d.m,c:d.c,ms:d.ms,dw:d.dw,mx:d.mx,sp:d.sp,lt:d.lt,rj:d.rj,d:d.d,wo:d.wo?1:0,w:(d.w||0)/10,wr:d.wr||0};
   if(!demo){pushTrail();showNums();dirty=true;}fillInfo();}
  else if(d.t==='cfg'){if(demo)return;cfg=d;if(cfg.trim==null)cfg.trim=0;fillSet(false);showNums();showTrim();showSel();dirty=true;}
  else if(d.t==='row'){
@@ -286,6 +329,7 @@ function onData(d){
    return;}
   M[d.i]=d.v.slice();saveLocal();dirty=true;}
  else if(d.t==='cell'){if(!demo){M[d.i][d.j]=d.v;saveLocal();dirty=true;}}
+ else if(d.t==='wt'){wtc={pu:d.pu,p:d.p||[]};if(cfg&&!demo){cfg.wpu=d.pu;cfg.wn=wtc.p.length;}else if(boxCfg){boxCfg.wpu=d.pu;boxCfg.wn=wtc.p.length;}fillWt();fillWNow();showNums();}
  else if(d.t==='saved'){toast('箱が覚えました');}
  else if(d.t==='msg'){toast(d.m);$('setMsg').textContent=d.m;}
 }
@@ -352,8 +396,8 @@ function fillSet(force){if(!cfg)return;if(opened==='ovSet'&&!force)return;
  $('sMode').value=cfg.mode;$('sTrim').value=(cfg.trim||0)/10;$('sFix').value=cfg.fix/10;$('sTrig').value=cfg.trig/10;$('sDw').value=cfg.dw/1000;$('sLim').value=cfg.lim;$('sCr').value=cfg.cr;$('sEdge').value=cfg.edge;}
 function fillInfo(){$('iVer').textContent=(S4?S4.version():'ブラウザ')+' / '+(cfg?cfg.ver:'-');
  $('iMx').textContent=live.mx!=null?live.mx+' rpm':'-';$('iSp').textContent=live.sp!=null?live.sp+' / '+live.lt+' / '+live.rj:'-';
- $('iDw').textContent=live.dw!=null?(live.dw/1000).toFixed(2)+' ms':'-';$('dirtyTxt').textContent=live.d?'まだ覚えていない変更あり':'覚えている';}
-$('bSet').onclick=function(){if(!cfg)cfg=demoCfg();fillSet(true);fillInfo();$('setMsg').textContent=demo?'デモ中：ここの設定はデモの中だけで使う':'';openOv('ovSet');};
+ $('iDw').textContent=live.dw!=null?(live.dw/1000).toFixed(2)+' ms':'-';$('dirtyTxt').textContent=live.d?'まだ覚えていない変更あり':'覚えている';fillWNow();}
+$('bSet').onclick=function(){if(!cfg)cfg=demoCfg();fillSet(true);fillInfo();$('wThr').value=WTHR;if(wtc.pu==null&&cfg.wpu)wtc.pu=cfg.wpu;fillWt();$('setMsg').textContent=demo?'デモ中：ここの設定はデモの中だけで使う':'';openOv('ovSet');};
 function demoCfg(){return {mode:0,fix:100,trig:100,dw:2500,lim:7200,cr:500,edge:0,trim:0,ver:'-'};}
 $('bApply').onclick=function(){
  var want={trim:Math.max(-100,Math.min(100,Math.round(parseFloat($('sTrim').value)*2)*5)),mode:+$('sMode').value,fix:Math.round(parseFloat($('sFix').value)*10),trig:Math.round(parseFloat($('sTrig').value)*10),dw:Math.round(parseFloat($('sDw').value)*1000),lim:+$('sLim').value,cr:+$('sCr').value,edge:+$('sEdge').value};
@@ -362,6 +406,10 @@ $('bApply').onclick=function(){
  var n=0;for(var k3 in want)if(!cfg||cfg[k3]!==want[k3]){send('CFG '+k3+' '+want[k3]);n++;}
  if(n){cfg.trim=want.trim;showTrim();dirty=true;}$('setMsg').textContent=n?'箱に入れました（'+n+' つ）':'変わった所はない';};
 $('bCal').onclick=function(){send('CAL '+$('cK').value);};
+$('bWThr').onclick=function(){var v=parseFloat($('wThr').value);if(isNaN(v)||v<50||v>130){toast('50〜130℃ で');return;}WTHR=v;store('wthr',String(v));warn.mute=false;showNums();toast('警告は '+v+'℃ から');};
+$('bWPu').onclick=function(){var v=Math.round(parseFloat($('wPu').value));if(isNaN(v)||v<10||v>20000){toast('10〜20000Ω で');return;}if(send('WPU '+v))toast('引き上げ抵抗 '+v+'Ω');};
+$('bWCal').onclick=function(){var v=parseFloat($('wCalT').value);if(isNaN(v)){toast('温度計の温度を入れて');return;}if(send('WCAL '+v))toast(v+'℃ を覚えさせています');};
+var wClrArm=0;$('bWClr').onclick=function(){if(Date.now()-wClrArm>3000){wClrArm=Date.now();toast('もう一度押すと水温の校正を消す');return;}wClrArm=0;send('WCLR');};
 $('bRead').onclick=function(){if(send('MAP?'))toast('読んでいます');};
 $('bSend').onclick=function(){if(demo||conn!=='ready'){toast('箱につながっていません');return;}for(var r=0;r<12;r++)send('ROW '+r+' '+M[r].join(','));toast('送りました');};
 var defArm=0;$('bDef').onclick=function(){if(Date.now()-defArm>3000){defArm=Date.now();toast('もう一度押すと最初のマップに戻す');return;}defArm=0;
@@ -382,7 +430,7 @@ $('bL3').onclick=function(){if(send('CFG mode 0'))$('lMsg').textContent='マッ�
 var RATIO=[0,121,67,43]; // 1km/h あたりの回転（3AT のつもり）
 var boxCfg=null;
 function setDemo(on){demo=on;if(on){boxCfg=cfg;cfg=cfg?JSON.parse(JSON.stringify(cfg)):demoCfg();if(cfg.mode!==0)cfg.mode=0;}else{if(boxCfg)cfg=boxCfg;}
- showTrim();if(on){D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35,cut:false};$('thr').value=0;}
+ showTrim();if(on){D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35,cut:false,wt:75};$('thr').value=0;}
  $('demo').className=on?'show':'';trail=[];disp.x=-1;dirty=true;status();showNums();
  setTimeout(function(){window.dispatchEvent(new Event('resize'));},50);
  if(on)toast('デモ：「踏む」を押している間アクセル全開。下の棒でも踏める');}
@@ -408,6 +456,8 @@ function demoStep(ts){
   var up=2600+3600*D.thr;
   if(D.gear<3&&D.rpm>up){D.gear++;D.rpm*=RATIO[D.gear]/RATIO[D.gear-1];}
   else if(D.gear>1&&(D.rpm<1300||(D.thr>0.9&&D.spd*RATIO[D.gear-1]<5600))){D.gear--;D.rpm=Math.max(D.rpm,D.spd*RATIO[D.gear]);}
+  // 水温（踏むと上がる、走ると風で冷える。82℃ から上はラジエーターが効く）
+  D.wt+=(0.3+2.2*D.thr*Math.pow(D.rpm/6000,1.2)-Math.max(0,D.wt-82)*(0.06+D.spd*0.0012))*dt;
   // 負圧
   D.k=Math.max(25,Math.min(100,30+70*Math.pow(D.thr,0.55)-(1-D.thr)*Math.min(12,D.rpm/600)));
   if(ts-tTrail>100){tTrail=ts;pushTrail();showNums();dirty=true;}
