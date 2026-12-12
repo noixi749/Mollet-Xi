@@ -72,6 +72,13 @@ https://noixi749.github.io/Mollet-Xi/flash/#meter
 - 作り方：アプリ [MapMiruGuide.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiruGuide.apk)（素人向け。□ を押した所は残る・図を押すと大きくなる）、PDF は `hardware/mapmon-one/`。`app/mapmiru-guide/` を変えて main に置くと `apk/MapMiruGuide.apk` を作る。
 - ブラウザで見る時は、今までどおり Wi-Fi「MapMiru-L500V」につないで http://192.168.4.1 。
 
+## 点火マップ吸い取りくん（L500V の純正の進角を測る）
+
+- 純正デスビのガバナ進角・負圧進角をタイミングライトで測って、SHIRATAKI 4スト と同じ 12×8 の点火マップにする。デスビを固定する前に使う。
+- 回転と負圧はマップ見る君の箱（Wi-Fi「MapMiru-L500V」）から自動で入る。入れるのはライトの数字だけ。① 基準（ホースなし・アイドリング）→ ② 回転 → ③ 負圧（ハンドバキュームポンプ）→ ④ マップ。デモもある。
+- アプリ：[Suitori.apk](https://noixi749.github.io/Mollet-Xi/apk/Suitori.apk)（1.0.0）。できたマップは「コピー」して、SHIRATAKI 4スト（1.6.0 から）の「設定」→「マップ」→「吸い取ったマップを入れる」に貼る。
+- `app/suitori/` を変えて main に置くと、GitHub Actions が `apk/Suitori.apk` を作る（記録は `apk/suitori-build.txt`）。
+
 ## APK の入れ方
 
 1. 上のリンクをスマホで開いてダウンロード

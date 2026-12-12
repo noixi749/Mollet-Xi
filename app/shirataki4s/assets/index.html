@@ -158,6 +158,10 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
  <b>マップ</b>
  <div class="row"><button id="bRead">箱のマップを読む</button><button id="bSend">この画面のマップを箱に送る</button><button id="bDef" class="warn">最初のマップに戻す</button></div>
  <div class="hint">書きかえはすぐ効く。箱はエンジンが止まった時に自動で覚える（<span id="dirtyTxt">-</span>）。</div>
+ <div class="row"><button id="bSuck">吸い取ったマップを入れる</button></div>
+ <div id="suckW" style="display:none"><textarea id="suckT" style="width:100%;box-sizing:border-box;height:84px;font-size:13px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px" placeholder="点火マップ吸い取りくんの「コピー」を長押しで貼る"></textarea>
+ <div class="row"><button id="bSuckOk">入れる</button><button id="bSuckNo">やめる</button></div></div>
+ <div class="hint">点火マップ吸い取りくんで測った純正デスビの進角を、そのままマップにする（今のマップは置きかわる）。デスビを固定して、基準（トリガー）を合わせてから使う。</div>
  <hr>
  <b>ナビ（A5L など）</b>
  <div class="row"><button id="bAuto">ナビが起きたら自動で開く：切</button></div>
@@ -460,6 +464,18 @@ $('bWPu').onclick=function(){var v=Math.round(parseFloat($('wPu').value));if(isN
 $('bWCal').onclick=function(){var v=parseFloat($('wCalT').value);if(isNaN(v)){toast('温度計の温度を入れて');return;}if(send('WCAL '+v))toast(v+'℃ を覚えさせています');};
 var wClrArm=0;$('bWClr').onclick=function(){if(Date.now()-wClrArm>3000){wClrArm=Date.now();toast('もう一度押すと水温の校正を消す');return;}wClrArm=0;send('WCLR');};
 $('bRead').onclick=function(){if(send('MAP?'))toast('読んでいます');};
+// 点火マップ吸い取りくんの「コピー」を入れる（軸がちがっても、間をとって合わせる）
+$('bSuck').onclick=function(){$('suckW').style.display='';$('suckT').value='';$('suckT').focus();};
+$('bSuckNo').onclick=function(){$('suckW').style.display='none';};
+$('bSuckOk').onclick=function(){var s=$('suckT').value,a=s.indexOf('{'),z=s.lastIndexOf('}'),o;
+ try{o=JSON.parse(s.slice(a,z+1));if(o.t!=='suitori'||!o.m||!o.ra||!o.ka||o.m.length!==o.ra.length||o.m[0].length!==o.ka.length)throw 0;}
+ catch(e){toast('吸い取りくんの文字じゃないみたい');return;}
+ function at(r,k){var A=seg(o.ra,r),B=seg(o.ka,k),i=A[0],fr=A[1],j=B[0],fl=B[1],m=o.m;
+  var t=m[i][j]*(1-fl)+m[i][j+1]*fl,u=m[i+1][j]*(1-fl)+m[i+1][j+1]*fl;return t*(1-fr)+u*fr;}
+ var nm=[];for(var r=0;r<12;r++){nm.push([]);for(var l=0;l<8;l++)nm[r].push(Math.max(0,Math.min(90,Math.round(at(RA[r],KA[l])*2))));}
+ M=nm;saveLocal();dirty=true;$('suckW').style.display='none';showSel();
+ if(!demo&&conn==='ready'){for(var r2=0;r2<12;r2++)send('ROW '+r2+' '+M[r2].join(','));toast('吸い取ったマップを箱に送りました'+(o.date?'（'+o.date.replace('T',' ')+' に測った分）':''));}
+ else{setLocalEdit(true);toast('吸い取ったマップを入れました。箱につないだら「この画面のマップを箱に送る」');}};
 $('bSend').onclick=function(){if(demo||conn!=='ready'){toast('箱につながっていません');return;}for(var r=0;r<12;r++)send('ROW '+r+' '+M[r].join(','));toast('送りました');};
 var defArm=0;$('bDef').onclick=function(){if(Date.now()-defArm>3000){defArm=Date.now();toast('もう一度押すと最初のマップに戻す');return;}defArm=0;
  if(demo||conn!=='ready'){M=defMap();saveLocal();setLocalEdit(true);dirty=true;toast('最初のマップに戻しました');}else send('DEF');};

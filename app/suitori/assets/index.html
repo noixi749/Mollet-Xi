@@ -1,0 +1,420 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<title>点火マップ吸い取りくん</title>
+<style>
+html,body{margin:0;background:#0b0d10;color:#e8eaed;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+body{font-size:15px;line-height:1.6}
+button,select,input,textarea{font-family:inherit}
+button{background:#1d232b;color:#e8eaed;border:1px solid #303844;border-radius:8px;font-size:14px;padding:7px 10px}
+button:active{filter:brightness(1.3)}
+button.on{background:#2b4a7a;border-color:#4b78bd}
+button.demo{background:#5a3d0a;border-color:#c98a1b}
+button.red{background:#4a1c1c;border-color:#8a3434}
+#top{position:sticky;top:0;z-index:3;background:#0b0d10;padding:6px 8px 0;border-bottom:1px solid #1e242c}
+#head{display:flex;align-items:center;gap:6px}
+#ttl{font-weight:700;font-size:15px;white-space:nowrap}
+#st{flex:1;min-width:0;font-size:12.5px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c0392b;margin-right:5px;vertical-align:middle}
+#live{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 4px}
+.tile{background:#141a21;border:1px solid #232b35;border-radius:10px;padding:4px 10px 6px;min-width:0}
+.lb{font-size:12px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.u{font-size:.42em;font-weight:500;color:#8b939c;margin-left:3px}
+.sm{font-size:12px;color:#8b939c;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:9px;margin-left:4px;vertical-align:2px;background:#222a33;color:#8b939c}
+.badge.ok{background:#173d22;color:#7fe08f}.badge.ng{background:#3d2f12;color:#f3c84b}
+#manW{display:none;align-items:center;gap:6px;font-size:13px;color:#c9ced4;margin:2px 0 4px}
+#manW input{width:90px}
+#demoP{display:none;gap:6px 10px;grid-template-columns:auto 1fr auto;align-items:center;font-size:13px;margin:2px 0 4px;color:#f3c84b}
+#demoP input{width:100%}
+#tabs{display:flex;gap:4px;padding:2px 0 6px;overflow-x:auto}
+#tabs button{flex:1 1 auto;white-space:nowrap;padding:7px 4px;font-size:13px}
+#tabs button.cur{background:#2b4a7a;border-color:#4b78bd}
+#tabs button.done::after{content:"✓";color:#7fe08f;margin-left:2px}
+main{padding:6px 12px 48px;max-width:720px;margin:0 auto}
+section{display:none}section.cur{display:block}
+h2{font-size:17.5px;margin:10px 0 4px}
+h3{font-size:15.5px;margin:16px 0 2px}
+p{margin:6px 0}
+ol,ul{padding-left:1.35em;margin:6px 0}
+li{margin:2px 0}
+.hint{color:#8b939c;font-size:13px}
+.warn{background:#2a2111;border:1px solid #5c4615;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}
+.warn b{color:#f3c84b}
+.rec{background:#141a21;border:1px solid #232b35;border-radius:12px;padding:10px 12px;margin:10px 0}
+.in{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+.in label{min-width:7.5em;font-size:14px;color:#c9ced4}
+input[type=number],select,textarea{background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:8px;padding:5px 7px;font-size:16px}
+.deg{width:92px;font-size:26px!important;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.pm{font-size:22px;width:46px;height:46px;padding:0}
+.big{width:100%;font-size:18px;font-weight:700;padding:12px;margin-top:8px;background:#1f5e33;border-color:#2f8a4c}
+.res{margin:6px 0;font-size:14.5px;font-variant-numeric:tabular-nums}
+.res b{font-size:17px}
+#chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+#chips span{font-size:12.5px;padding:2px 8px;border-radius:9px;background:#1d232b;border:1px solid #303844;color:#8b939c;font-variant-numeric:tabular-nums}
+#chips span.got{background:#173d22;border-color:#2f8a4c;color:#7fe08f}
+canvas.ch{width:100%;height:210px;display:block;background:#10151b;border:1px solid #1e242c;border-radius:10px;margin:8px 0}
+table.pts{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px;margin:4px 0}
+table.pts th{font-weight:500;color:#8b939c;font-size:12px;text-align:right;padding:2px 6px;border-bottom:1px solid #2a323c}
+table.pts td{text-align:right;padding:3px 6px;border-bottom:1px solid #1d232b}
+table.pts td:last-child,table.pts th:last-child{text-align:center;width:44px}
+table.pts .x{padding:2px 8px;font-size:13px}
+table.pts .x.arm{background:#8a3434;border-color:#c25050}
+.yel{color:#f3c84b}
+.mapW{overflow-x:auto;margin:6px 0}
+table.map{border-collapse:collapse;width:100%;min-width:330px;font-variant-numeric:tabular-nums;font-size:13px;table-layout:fixed}
+table.map td,table.map th{text-align:center;padding:4px 0;border:1px solid #0b0d10}
+table.map th{font-weight:500;color:#8b939c;font-size:11.5px;background:#10151b}
+table.map th.rl{width:46px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+textarea{width:100%;box-sizing:border-box;font-size:13px;height:84px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#232b35;border:1px solid #3a4552;color:#e8eaed;padding:8px 14px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:88%;text-align:center}
+.sumT{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.sumT td{padding:3px 4px;border-bottom:1px solid #1d232b}
+.sumT td:last-child{text-align:right}
+.seg{display:flex;gap:6px;margin:6px 0}
+.seg button{flex:1}
+</style></head><body>
+<div id="top">
+ <div id="head">
+  <span id="ttl">吸い取りくん</span>
+  <div id="st"><span id="dot"></span><span id="stt">つないでいます</span></div>
+  <button id="bDemo">デモ</button>
+ </div>
+ <div id="live">
+  <div class="tile"><div class="lb">回転（1.5 秒の平均）<span id="stab" class="badge">-</span></div><div class="v" id="vr">--<span class="u">rpm</span></div></div>
+  <div class="tile"><div class="lb">負圧（箱のセンサー）</div><div class="v" id="vk">--<span class="u">kPa</span></div><div class="sm" id="vv">-</div></div>
+ </div>
+ <div id="manW">箱が無い時は回転を手で：<input id="manR" type="number" inputmode="numeric" step="50" placeholder="rpm"> rpm</div>
+ <div id="demoP">
+  <span>デモ 回転</span><input id="dR" type="range" min="600" max="6000" step="10" value="820"><span id="dRv">820</span>
+  <span>デモ 負圧</span><input id="dK" type="range" min="20" max="100" step="1" value="35"><span id="dKv">35</span>
+ </div>
+ <div id="tabs">
+  <button data-t="prep">準備</button><button data-t="s1">① 基準</button><button data-t="s2">② 回転</button><button data-t="s3">③ 負圧</button><button data-t="s4">④ マップ</button>
+ </div>
+</div>
+<main>
+
+<section id="prep">
+ <h2>これは何</h2>
+ <p>今の L500V の点火（純正デスビの<b>ガバナ進角</b>と<b>負圧進角</b>）をタイミングライトで測って、SHIRATAKI 4スト と同じ 12×8 の点火マップにする。デスビを固定する前にやっておく。</p>
+ <p>回転と負圧は、マップ見る君の箱（Wi-Fi「MapMiru-L500V」）から自動で入る。入れるのはライトの数字だけ。専用の Xperia とは別に、手元のスマホでつないでいい。</p>
+ <div class="warn"><b>先に安全のこと</b>
+  <ul>
+   <li>エンジンをかけたまま作業する。冷却ファンとベルトに、手・袖・ライトの線を近づけない（ファンは急に回り出す）</li>
+   <li>P レンジ・サイドブレーキ・輪止め。アクセルは誰かに踏んでもらう</li>
+   <li>外か、よく風の通る所で（排気ガス）。エキマニは熱い</li>
+   <li>空ぶかしの高回転は短く。4000 rpm まででいい</li>
+  </ul></div>
+ <h2>用意する物</h2>
+ <ul>
+  <li>タイミングライト（進角の数字が出るダイヤル付きが楽。無い時は下の「目盛りを足す」）</li>
+  <li>ハンドバキュームポンプ（目盛り付き。③で使う。無くてもざっくりならできる）</li>
+  <li>デスビの負圧ホースをふさぐ栓（ボルトなど）</li>
+  <li>アクセル係が 1 人いると楽</li>
+  <li>水温が上がりきるまで暖気しておく</li>
+ </ul>
+ <h2>流れ</h2>
+ <ol>
+  <li><b>① 基準</b>：負圧ホースを外して栓。アイドリングで 1 回</li>
+  <li><b>② 回転</b>：ホースは外したまま。1000〜4000 rpm を 500 ごとに（ガバナ進角）</li>
+  <li><b>③ 負圧</b>：ポンプでデスビに負圧をかけて何回か（負圧進角）。最後にホースを戻してアイドリングで 1 回</li>
+  <li><b>④ マップ</b>：自動でできる。コピーして SHIRATAKI 4スト に入れる</li>
+ </ol>
+ <p class="hint">ライトの数字＝上死点の何度前（BTDC）か。ライトはクランプを 1 番のプラグコードに挟む。測った分はスマホに残るので、途中でやめても続きからできる。</p>
+ <h2>ダイヤルの無いライトの時：目盛りを足す</h2>
+ <div class="in"><label>プーリーの直径</label><input id="pd" type="number" inputmode="decimal" step="1" style="width:90px"> mm</div>
+ <div class="res" id="pdo">直径を入れると、印の間隔が出る。</div>
+ <p class="hint">プーリーの切り欠き（上死点の印）から、<b>プーリーが回っていく向き</b>に、この間隔で白ペンかテープで印を付ける。ライトを当てて、カバー側の「0」に重なって見える印が今の進角。</p>
+ <p class="hint" id="appV">-</p>
+</section>
+
+<section id="s1">
+ <h2>① 基準（ホースなし・アイドリング）</h2>
+ <ol>
+  <li>エンジンを暖めてアイドリング（P レンジ）</li>
+  <li>デスビの負圧の口（丸い缶＝ダイヤフラム）からホースを抜いて、<b>ホースの方に栓</b></li>
+  <li>ライトを当てて、出た数字を入れて「記録」</li>
+ </ol>
+ <div class="rec">
+  <div class="in"><label>ライトの数字</label><button class="pm" data-f="dg1" data-d="-0.5">−</button><input id="dg1" class="deg" type="number" inputmode="decimal" step="0.5"><button class="pm" data-f="dg1" data-d="0.5">＋</button><span>°</span></div>
+  <button class="big" id="r1">記録（基準）</button>
+ </div>
+ <div class="res" id="o1">まだ</div>
+ <p class="hint">ガバナも負圧も効いていない時の点火時期。記録し直すと上書きになる。</p>
+</section>
+
+<section id="s2">
+ <h2>② 回転（ガバナ進角）</h2>
+ <p>ホースは外して栓をしたまま。アクセル係に回転を止めてもらい、上の「安定」が緑になったらライトの数字を入れて「記録」。</p>
+ <div id="chips"></div>
+ <div class="rec">
+  <div class="in"><label>ライトの数字</label><button class="pm" data-f="dg2" data-d="-0.5">−</button><input id="dg2" class="deg" type="number" inputmode="decimal" step="0.5"><button class="pm" data-f="dg2" data-d="0.5">＋</button><span>°</span></div>
+  <button class="big" id="r2">記録（今の回転で）</button>
+ </div>
+ <canvas class="ch" id="cv2"></canvas>
+ <div id="o2"></div>
+ <p class="hint">数字が増えなくなったら、そこがガバナの効き終わり。そこから上の回転は同じ数字のままマップに入る。測りまちがいで下がった所は、なだらかに直して（青い線）使う。</p>
+</section>
+
+<section id="s3">
+ <h2>③ 負圧（負圧進角）</h2>
+ <div class="seg"><button id="mP">ポンプで（おすすめ）</button><button id="mB">ポンプなし</button></div>
+ <div id="howP">
+  <ol>
+   <li>アイドリングのまま。負圧ホースは外して栓のまま</li>
+   <li>ポンプのホースを、デスビの負圧の口（ダイヤフラム）につなぐ</li>
+   <li>ポンプで少しずつ負圧をかける（0 → 10 → 20 → 30 → 40 → 50 kPa くらい）。その度に、ポンプの目盛りとライトの数字を入れて「記録」</li>
+   <li>ライトの数字が増えなくなったら終わり</li>
+  </ol>
+  <p class="hint">ポンプの針がじわじわ戻る時はダイヤフラムが破れている（負圧進角は効いていない）。負圧をかけるとアイドリングが上がることがあるけど、上がった分のガバナ進角は自動で引く。</p>
+ </div>
+ <div id="howB">
+  <p>ホースを元に戻して、アイドリングと、空ぶかしの 2000・3000 rpm くらいで記録。負圧は箱の負圧センサーの値を使う。</p>
+  <p class="hint">空ぶかしは負圧が強い所しか測れないので、効き始めの所は分からない（ざっくり）。ちゃんと測るならポンプで。</p>
+ </div>
+ <div class="rec">
+  <div class="in" id="pumpIn"><label>ポンプの目盛り</label><input id="pv" type="number" inputmode="decimal" step="1" style="width:90px"><select id="unit"><option>kPa</option><option>cmHg</option><option>mmHg</option><option>inHg</option></select></div>
+  <div class="in"><label>ライトの数字</label><button class="pm" data-f="dg3" data-d="-0.5">−</button><input id="dg3" class="deg" type="number" inputmode="decimal" step="0.5"><button class="pm" data-f="dg3" data-d="0.5">＋</button><span>°</span></div>
+  <button class="big" id="r3">記録</button>
+ </div>
+ <canvas class="ch" id="cv3"></canvas>
+ <div id="o3"></div>
+ <h3>最後に：ホースを戻してアイドリング</h3>
+ <p>ポンプを外してホースを元に戻し、アイドリングで 1 回記録。数字が①とほとんど同じなら、アイドリングでは負圧進角が効かない作り（キャブのスロットルの少し上から負圧を取っている）。</p>
+ <div class="rec">
+  <div class="in"><label>ライトの数字</label><button class="pm" data-f="dg4" data-d="-0.5">−</button><input id="dg4" class="deg" type="number" inputmode="decimal" step="0.5"><button class="pm" data-f="dg4" data-d="0.5">＋</button><span>°</span></div>
+  <button class="big" id="r4">記録（ホースあり・アイドリング）</button>
+ </div>
+ <div class="res" id="o4">まだ</div>
+</section>
+
+<section id="s4">
+ <h2>④ マップ</h2>
+ <table class="sumT" id="sum"></table>
+ <div class="in" style="margin-top:8px"><label>アイドリング</label><select id="port"><option value="a">自動（最後の記録で決める）</option><option value="1">負圧進角なし</option><option value="0">負圧進角あり</option></select></div>
+ <p class="hint" id="portH">-</p>
+ <div class="mapW"><table class="map" id="map"></table></div>
+ <p class="hint">数字は上死点前の角度（°）。縦が回転、横が負圧センサーの値（kPa。100 が全開、小さいほどアクセルを戻した所）。進角＝①②の線（回転の分）＋③の線（負圧の分）。</p>
+ <div class="row"><button id="bCopy" class="on">コピー（SHIRATAKI 4スト に貼る）</button><button id="bShare">共有して保存</button></div>
+ <p class="hint">SHIRATAKI 4スト の「設定」→「マップ」→「吸い取ったマップを入れる」に貼る。「共有して保存」は LINE やドライブに送って残しておく用（測った記録も全部入っている）。</p>
+ <h3>データ</h3>
+ <div class="row"><button id="bImp">貼って戻す</button><button id="bClr" class="red">全部消す</button></div>
+ <div id="impW" style="display:none"><textarea id="impT" placeholder="前に「コピー」「共有」した文字を長押しで貼る"></textarea><div class="row"><button id="bImpOk" class="on">戻す</button><button id="bImpNo">やめる</button></div></div>
+ <p class="hint">アクセルを離した減速中（回転が高くて負圧が強い所）は、本当は負圧進角が効いていないこともある。マップでは効く方で入れてある（減速だけなので走りには関係ない）。</p>
+</section>
+</main>
+<div id="toast"></div>
+<script>
+(function(){
+'use strict';
+var ATM=100; // 箱の「大気で合わせる」と同じ 100kPa を大気とする
+var RA=[600,800,1000,1500,2000,2500,3000,3500,4000,5000,6000,7500];
+var KA=[25,35,45,55,65,75,85,100];
+var UNITS={kPa:1,cmHg:1.33322,mmHg:0.133322,inHg:3.38639};
+var TARGET=[1000,1500,2000,2500,3000,3500,4000,4500,5000];
+var $=function(i){return document.getElementById(i)};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem('st-'+k);localStorage.setItem('st-'+k,v);}catch(e){}return null;}
+var S={recs:[],unit:'kPa',meth:'pump',port:'a',tab:'prep'};
+try{var j=JSON.parse(ls('s')||'null');if(j&&j.recs)for(var q in S)if(j[q]!=null)S[q]=j[q];}catch(e){}
+function save(){ls('s',JSON.stringify(S));}
+var MM=window.MM||null, demo=false, buf=[], lastOk=0, live=null;
+
+var tt=0;function toast(m,ms){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(function(){t.style.display='none';},ms||2600);}
+function f1(x){return (Math.round(x*10)/10).toFixed(1);}
+function fh(x){var v=Math.round(x*2)/2;return v%1?v.toFixed(1):String(v);}
+function fr(r){return String(Math.round(r/10)*10);}
+function unitV(kpa){var u=S.unit,v=kpa/UNITS[u];return u==='kPa'||u==='cmHg'?f1(v).replace(/\.0$/,''):(u==='inHg'?v.toFixed(1):String(Math.round(v)));}
+
+// ---------- 箱とのやりとり（マップ見る君と同じ） ----------
+var STX={none:'つないでいます',sys:'Wi-Fi「MapMiru-L500V」を待っています',ask:'Wi-Fi の「接続」を押してください',ok:'箱の返事を待っています',lost:'Wi-Fi が切れました（押すとつなぎ直す）',
+ ng:'つなげませんでした（押すとやり直す）',manual:'設定で Wi-Fi「MapMiru-L500V」につないでください',wifi:'箱の返事を待っています'};
+var cbs={},seq=0;
+window.__mmResp=function(id,code,body){var c=cbs[id];if(c){delete cbs[id];c(code,body);}};
+function nreq(m,u,to){to=to||1500;return new Promise(function(res,rej){var id=++seq,done=false;
+ var t=setTimeout(function(){if(done)return;done=true;delete cbs[id];rej('to');},to+700);
+ cbs[id]=function(code,body){if(done)return;done=true;clearTimeout(t);
+  if(code>=200&&code<300){try{res(JSON.parse(body));}catch(e){rej(e);}}else rej(code);};
+ MM.req(id,m,u,to);});}
+function get(u,to){if(MM)return nreq('GET',u,to);var c=window.AbortController?new AbortController():null;var tm=setTimeout(function(){if(c)c.abort();},to||1500);
+ return fetch(u,{cache:'no-store',signal:c?c.signal:undefined}).then(function(r){clearTimeout(tm);if(!r.ok)throw 0;return r.json();},function(e){clearTimeout(tm);throw e;});}
+function sample(r,k,s){var t=Date.now();buf.push({t:t,r:r,k:k,s:s});while(buf.length&&t-buf[0].t>3000)buf.shift();}
+function poll(){var t0=Date.now();
+ get('/d').then(function(d){if(demo)return;lastOk=Date.now();sample(d.r||0,d.k,d.s?1:0);})
+ .catch(function(){}).then(function(){setTimeout(poll,Math.max(10,100-(Date.now()-t0)));});}
+// 1.5 秒の平均。回転のゆれが小さければ「安定」
+function avg(){var t=Date.now(),n=0,sr=0,sk=0,nk=0,mn=1e9,mx=-1e9;
+ if(!demo&&t-lastOk>1500)return null;
+ for(var i=0;i<buf.length;i++){var b=buf[i];if(t-b.t>1500)continue;n++;sr+=b.r;if(b.r<mn)mn=b.r;if(b.r>mx)mx=b.r;if(b.s){sk+=b.k;nk++;}}
+ if(!n)return null;var r=sr/n;
+ return {r:r,k:nk?sk/nk:null,run:r>0,stable:r>0&&n>=5&&(mx-mn)<=Math.max(60,r*0.04)};}
+
+function status(){var fresh=demo||Date.now()-lastOk<1500;
+ $('dot').style.background=demo?'#c98a1b':(fresh?'#3cbe5a':'#c0392b');
+ var nt='箱につながっていません';if(MM&&!fresh){try{nt=STX[MM.state()]||nt;}catch(e){}}
+ $('stt').textContent=demo?'デモ（箱なし）':(fresh?'マップ見る君につながっています':nt);
+ $('manW').style.display=(!fresh&&!demo)?'flex':'none';}
+$('st').onclick=function(){if(!MM||demo)return;try{var s=MM.state();if(s==='lost'||s==='ng'||s==='none')MM.connect();}catch(e){}};
+
+function showLive(){live=avg();var a=live;
+ if(a&&a.run){$('vr').innerHTML=fr(a.r)+'<span class="u">rpm</span>';$('stab').textContent=a.stable?'安定':'ゆれてる';$('stab').className='badge '+(a.stable?'ok':'ng');}
+ else{$('vr').innerHTML=(a?'0':'--')+'<span class="u">rpm</span>';$('stab').textContent=a?'止まっている':'-';$('stab').className='badge';}
+ if(a&&a.k!=null){$('vk').innerHTML=f1(a.k)+'<span class="u">kPa</span>';$('vv').textContent='大気から −'+unitV(Math.max(0,ATM-a.k))+' '+S.unit;}
+ else{$('vk').innerHTML='--<span class="u">kPa</span>';$('vv').textContent=a?'負圧センサーなし':'-';}
+ status();if(demo)demoFill();}
+setInterval(showLive,250);
+
+// ---------- デモ：箱が無くても練習できる。ライトの数字もそれらしく出す ----------
+var DG={base:10,gov:[[1200,0],[2400,12],[4000,16]],vac:[[13,0],[40,14]]};
+function lin(c,x){if(x<=c[0][0])return c[0][1];for(var i=0;i<c.length-1;i++)if(x<=c[i+1][0])return c[i][1]+(c[i+1][1]-c[i][1])*(x-c[i][0])/(c[i+1][0]-c[i][0]);return c[c.length-1][1];}
+var demoT=0;
+function setDemo(on){demo=on;$('bDemo').className=on?'demo':'';$('bDemo').textContent=on?'デモ中':'デモ';$('demoP').style.display=on?'grid':'none';buf=[];
+ clearInterval(demoT);if(on){demoT=setInterval(function(){var r=+$('dR').value,k=+$('dK').value;sample(r+(Math.random()-0.5)*24,k+(Math.random()-0.5)*0.8,1);},100);toast('デモ：上のつまみで回転と負圧を動かす。ライトの数字は勝手に入る');}
+ showLive();}
+$('bDemo').onclick=function(){setDemo(!demo);};
+$('dR').oninput=function(){$('dRv').textContent=this.value;};$('dK').oninput=function(){$('dKv').textContent=this.value;};
+function demoFill(){var a=live;if(!a||!a.run)return;var g=DG.base+lin(DG.gov,a.r),jit=function(){return Math.round((Math.random()-0.5)*1.2*2)/2;};
+ var pv=parseFloat($('pv').value),pk=isNaN(pv)?0:pv*UNITS[S.unit];
+ var v3=S.meth==='pump'?lin(DG.vac,pk):lin(DG.vac,Math.max(0,ATM-(a.k||ATM)));
+ var vals={dg1:g,dg2:g,dg3:g+v3,dg4:g};
+ for(var id in vals){var el=$(id);if(document.activeElement!==el)el.value=fh(vals[id]+jit());}}
+
+// ---------- 曲線：測った点を、下がらない線（ガバナも負圧も戻りはしない）にならす ----------
+function pav(pts){pts=pts.slice().sort(function(a,b){return a.x-b.x;});var B=[];
+ pts.forEach(function(p){B.push({xs:[p.x],y:p.y,w:1});
+  while(B.length>1&&B[B.length-2].y>B[B.length-1].y){var b=B.pop(),a=B.pop();B.push({xs:a.xs.concat(b.xs),y:(a.y*a.w+b.y*b.w)/(a.w+b.w),w:a.w+b.w});}});
+ var o=[];B.forEach(function(b){b.xs.forEach(function(x){o.push({x:x,y:b.y});});});return o;}
+function at(c,x){if(!c||!c.length)return 0;var n=c.length;if(x<=c[0].x)return c[0].y;if(x>=c[n-1].x)return c[n-1].y;
+ for(var i=0;i<n-1;i++)if(x<=c[i+1].x){var a=c[i],b=c[i+1];return b.x===a.x?b.y:a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);}return c[n-1].y;}
+function recs(k){return S.recs.filter(function(r){return r.k===k;});}
+function curveG(){var p=recs('g').map(function(r){return {x:r.r,y:r.d};});return p.length?pav(p):null;}
+function curveV(G){if(!G)return null;var p=recs('v').map(function(r){return {x:r.vac,y:r.d-at(G,r.r)};});if(!p.length)return null;
+ if(!p.some(function(q){return q.x<2;}))p.push({x:0,y:0});var c=pav(p);c.forEach(function(q){if(q.y<0)q.y=0;});return c;}
+function idleInfo(G,V){var i=recs('i')[0];if(!i||!G)return null;var dv=i.d-at(G,i.r);
+ var exp=V&&i.p!=null?at(V,Math.max(0,ATM-i.p)):null;return {rec:i,dv:dv,exp:exp,ported:dv<1.5};}
+function ported(G,V){if(S.port==='1')return true;if(S.port==='0')return false;var ii=idleInfo(G,V);return ii?ii.ported:false;}
+function build(){var G=curveG();if(!G)return null;var V=curveV(G),pt=ported(G,V),m=[];
+ for(var i=0;i<12;i++){var row=[];for(var l=0;l<8;l++){var v=V?at(V,Math.max(0,ATM-KA[l])):0;if(pt)v*=RA[i]<=800?0:(RA[i]<=1000?0.5:1);
+  var a=Math.round((at(G,RA[i])+v)*2)/2;row.push(Math.max(0,Math.min(45,a)));}m.push(row);}
+ return {m:m,G:G,V:V,port:pt};}
+
+// ---------- 記録 ----------
+function now(){var a=live;if(a&&a.run)return a;var m=parseFloat($('manR').value);if(!demo&&!(a)&&m>0)return {r:m,k:null,run:true,stable:true,man:true};return null;}
+function degOf(id){var v=parseFloat($(id).value);if(isNaN(v)){toast('ライトの数字を入れて');return null;}if(v<-10||v>60){toast('−10〜60° で入れて');return null;}return v;}
+function add(rec,msg){rec.t=Date.now();S.recs.push(rec);save();render();toast(msg);}
+$('r1').onclick=function(){var d=degOf('dg1');if(d==null)return;var a=now();if(!a){toast('エンジンが回っていません（箱が無ければ上に回転を手で）');return;}
+ S.recs=S.recs.filter(function(r){return !(r.k==='g'&&r.b);});add({k:'g',b:1,r:Math.round(a.r),p:a.k,d:d,s:a.stable?1:0},'基準 '+fh(d)+'° を記録'+(a.stable?'':'（回転がゆれてた）'));};
+$('r2').onclick=function(){var d=degOf('dg2');if(d==null)return;var a=now();if(!a){toast('エンジンが回っていません');return;}
+ add({k:'g',r:Math.round(a.r),p:a.k,d:d,s:a.stable?1:0},fr(a.r)+' rpm で '+fh(d)+'° を記録'+(a.stable?'':'（回転がゆれてた）'));};
+$('r3').onclick=function(){var d=degOf('dg3');if(d==null)return;var a=now();if(!a){toast('エンジンが回っていません');return;}
+ if(!curveG()){toast('先に ① 基準を記録して');return;}
+ var vac;if(S.meth==='pump'){var pv=parseFloat($('pv').value);if(isNaN(pv)||pv<0){toast('ポンプの目盛りを入れて');return;}vac=pv*UNITS[S.unit];if(vac>101){toast('目盛りが大きすぎる。単位を確かめて');return;}}
+ else{if(a.k==null){toast('箱の負圧が読めない。ポンプでやって');return;}vac=Math.max(0,ATM-a.k);}
+ add({k:'v',m:S.meth,r:Math.round(a.r),p:a.k,vac:Math.round(vac*10)/10,d:d,s:a.stable?1:0},'負圧 '+unitV(vac)+' '+S.unit+' で '+fh(d)+'° を記録');};
+$('r4').onclick=function(){var d=degOf('dg4');if(d==null)return;var a=now();if(!a){toast('エンジンが回っていません');return;}
+ if(!curveG()){toast('先に ① 基準を記録して');return;}
+ S.recs=S.recs.filter(function(r){return r.k!=='i';});add({k:'i',r:Math.round(a.r),p:a.k,d:d,s:a.stable?1:0},'ホースありのアイドリング '+fh(d)+'° を記録');};
+Array.prototype.forEach.call(document.querySelectorAll('.pm'),function(b){b.onclick=function(){var el=$(b.getAttribute('data-f')),v=parseFloat(el.value);if(isNaN(v))v=10;el.value=fh(v+parseFloat(b.getAttribute('data-d')));};});
+var armT=0,armId=null;
+function delBtn(t){return '<button class="x" data-t="'+t+'">×</button>';}
+document.addEventListener('click',function(e){var b=e.target;if(!b.classList||!b.classList.contains('x'))return;var t=+b.getAttribute('data-t');
+ if(armId!==t||Date.now()-armT>3000){armId=t;armT=Date.now();Array.prototype.forEach.call(document.querySelectorAll('.x.arm'),function(x){x.classList.remove('arm');});b.classList.add('arm');toast('もう一度押すと消す');return;}
+ armId=null;S.recs=S.recs.filter(function(r){return r.t!==t;});save();render();toast('消しました');});
+
+// ---------- 表示 ----------
+function chart(cv,o){var dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+ var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);var ml=34,mr=10,mt=10,mb=26;
+ function X(x){return ml+(x-o.x0)/(o.x1-o.x0)*(w-ml-mr);}function Y(y){return h-mb-(y-o.y0)/(o.y1-o.y0)*(h-mt-mb);}
+ c.font='11px system-ui,sans-serif';c.lineWidth=1;var st=o.y1-o.y0>40?10:5;
+ for(var y=Math.ceil(o.y0/st)*st;y<=o.y1;y+=st){c.strokeStyle='#1f2730';c.beginPath();c.moveTo(ml,Y(y));c.lineTo(w-mr,Y(y));c.stroke();c.fillStyle='#8b939c';c.textAlign='right';c.textBaseline='middle';c.fillText(y+'°',ml-4,Y(y));}
+ o.xt.forEach(function(x){c.strokeStyle='#1f2730';c.beginPath();c.moveTo(X(x),mt);c.lineTo(X(x),h-mb);c.stroke();c.fillStyle='#8b939c';c.textAlign='center';c.textBaseline='top';c.fillText(o.xf(x),X(x),h-mb+5);});
+ c.fillStyle='#8b939c';c.textAlign='right';c.textBaseline='bottom';c.fillText(o.xl,w-mr,h-mb-2);
+ if(o.line&&o.line.length){c.strokeStyle='#4b9bff';c.lineWidth=2.2;c.beginPath();var L=o.line;c.moveTo(X(o.x0),Y(L[0].y));
+  L.forEach(function(p){c.lineTo(X(p.x),Y(p.y));});c.lineTo(X(o.x1),Y(L[L.length-1].y));c.stroke();}
+ (o.pts||[]).forEach(function(p){c.fillStyle=p.c||'#f3c84b';c.beginPath();c.arc(X(p.x),Y(p.y),4.2,0,7);c.fill();});
+ if(!o.pts||!o.pts.length){c.fillStyle='#5d666f';c.textAlign='center';c.textBaseline='middle';c.font='13px system-ui,sans-serif';c.fillText('まだ記録がありません',(ml+w-mr)/2,(mt+h-mb)/2);}}
+function render(){
+ var G=curveG(),V=curveV(G),base=recs('g').filter(function(r){return r.b;})[0],gs=recs('g'),vs=recs('v'),ii=idleInfo(G,V);
+ // タブの ✓
+ var done={s1:!!base,s2:gs.filter(function(r){return !r.b;}).length>=4,s3:vs.length>=3,s4:false};
+ Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){var t=b.getAttribute('data-t');b.className=(t===S.tab?'cur ':'')+(done[t]?'done':'');});
+ Array.prototype.forEach.call(document.querySelectorAll('main section'),function(s){s.className=s.id===S.tab?'cur':'';});
+ // ①
+ $('o1').innerHTML=base?'基準：<b>'+fh(base.d)+'°</b>（'+fr(base.r)+' rpm）'+(base.s?'':' <span class="yel">回転がゆれてた</span>'):'まだ';
+ // ②
+ $('chips').innerHTML=TARGET.map(function(t){var got=gs.some(function(r){return Math.abs(r.r-t)<=150;});return '<span class="'+(got?'got':'')+'">'+t+'</span>';}).join('');
+ if(S.tab==='s2'){var mxR=Math.max(5000,Math.max.apply(null,gs.map(function(r){return r.r;}).concat([0]))+500),mxD=Math.max(30,Math.max.apply(null,gs.map(function(r){return r.d;}).concat([0]))+5);
+  chart($('cv2'),{x0:0,x1:mxR,y0:0,y1:Math.ceil(mxD/5)*5,xt:[0,1000,2000,3000,4000,5000,6000,7000].filter(function(x){return x<=mxR;}),xf:function(x){return x?x/1000+'k':'0';},xl:'回転 rpm',
+   line:G,pts:gs.map(function(r){return {x:r.r,y:r.d,c:r.b?'#7fe08f':'#f3c84b'};})});}
+ var srt=gs.slice().sort(function(a,b){return a.r-b.r;});
+ $('o2').innerHTML=srt.length?'<table class="pts"><tr><th>回転 rpm</th><th>ライト</th><th>ならした線</th><th></th></tr>'+srt.map(function(r){
+  return '<tr><td>'+fr(r.r)+(r.b?' <span class="hint">基準</span>':'')+(r.s?'':' <span class="yel">ゆれ</span>')+'</td><td>'+fh(r.d)+'°</td><td>'+f1(at(G,r.r))+'°</td><td>'+delBtn(r.t)+'</td></tr>';}).join('')+'</table>':'';
+ // ③
+ $('mP').className=S.meth==='pump'?'on':'';$('mB').className=S.meth==='box'?'on':'';
+ $('howP').style.display=$('pumpIn').style.display=S.meth==='pump'?'':'none';$('howB').style.display=S.meth==='box'?'':'none';$('unit').value=S.unit;
+ if(S.tab==='s3'){var pts=vs.map(function(r){return {x:r.vac/UNITS[S.unit],y:r.d-at(G,r.r),c:r.m==='box'?'#c98aff':'#f3c84b'};});
+  var xm=Math.max(70/UNITS[S.unit],Math.max.apply(null,pts.map(function(p){return p.x;}).concat([0]))*1.1),ym=Math.max(20,Math.max.apply(null,pts.map(function(p){return p.y;}).concat([0]))+5);
+  var stp=S.unit==='kPa'?10:(S.unit==='cmHg'?10:(S.unit==='mmHg'?100:5)),xt=[];for(var x=0;x<=xm;x+=stp)xt.push(x);
+  chart($('cv3'),{x0:0,x1:xm,y0:0,y1:Math.ceil(ym/5)*5,xt:xt,xf:function(x){return String(x);},xl:'負圧 '+S.unit+'（大気から）',
+   line:V?V.map(function(p){return {x:p.x/UNITS[S.unit],y:p.y};}):null,pts:pts});}
+ var vsr=vs.slice().sort(function(a,b){return a.vac-b.vac;});
+ $('o3').innerHTML=vsr.length?'<table class="pts"><tr><th>負圧 '+S.unit+'</th><th>回転</th><th>ライト</th><th>負圧の分</th><th></th></tr>'+vsr.map(function(r){
+  return '<tr><td>'+unitV(r.vac)+(r.m==='box'?' <span class="hint">箱</span>':'')+'</td><td>'+fr(r.r)+'</td><td>'+fh(r.d)+'°</td><td>+'+f1(Math.max(0,r.d-at(G,r.r)))+'°</td><td>'+delBtn(r.t)+'</td></tr>';}).join('')+'</table>':'';
+ if(ii){var t='ホースあり：<b>'+fh(ii.rec.d)+'°</b>（'+fr(ii.rec.r)+' rpm）→ 回転の分を引くと +'+f1(ii.dv)+'°。';
+  t+=ii.ported?'<br>アイドリングでは負圧進角が<b>効いていない</b>（スロットルの上から取る負圧）。マップの 800 rpm 以下は負圧進角なし、1000 rpm は半分にする。':'<br>アイドリングでも負圧進角が<b>効いている</b>（インマニから取る負圧）。'+(ii.exp!=null&&Math.abs(ii.dv-ii.exp)>3?'<br><span class="yel">③の線から考えると +'+f1(ii.exp)+'° のはず。ずれが大きいので測り直すといいかも。</span>':'');
+  $('o4').innerHTML=t+' '+delBtn(ii.rec.t);}else $('o4').textContent='まだ';
+ // ④
+ renderMap(G,V,base,ii);}
+function col(v,mn,mx){var a=mx>mn?(v-mn)/(mx-mn):0.5;return 'hsl('+Math.round(140-140*a)+',48%,'+Math.round(20+8*a)+'%)';}
+function renderMap(G,V,base,ii){var b=build(),gs=recs('g');$('port').value=S.port;
+ var gmax=G?G[G.length-1].y-(base?base.d:G[0].y):0,gend=null;
+ if(G){for(var i=0;i<G.length;i++)if(G[i].y>=G[G.length-1].y-0.01){gend=G[i].x;break;}}
+ var rows=[['① 基準',base?fh(base.d)+'°（'+fr(base.r)+' rpm）':'まだ'],
+  ['② ガバナ進角',G&&gs.length>1?'最大 +'+f1(gmax)+'°'+(gend?'（'+fr(gend)+' rpm で効き終わり）':''):'まだ'],
+  ['③ 負圧進角',V?'最大 +'+f1(V[V.length-1].y)+'°（大気から −'+unitV(V.filter(function(p){return p.y>=V[V.length-1].y-0.01;})[0].x)+' '+S.unit+' で効き終わり）':'まだ（0° にしてある）'],
+  ['アイドリングの負圧進角',b?(b.port?'なし':'あり'):'-']];
+ $('sum').innerHTML=rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('');
+ $('portH').textContent=S.port==='a'?(ii?'最後の記録（ホースあり）から決めた：'+(ii.ported?'なし':'あり'):'③の最後（ホースありのアイドリング）を記録すると自動で決まる。まだなので「あり」で計算中。'):'手で決めている。';
+ if(!b){$('map').innerHTML='<tr><td style="padding:18px;color:#8b939c">① 基準を記録するとマップができる</td></tr>';return;}
+ var mn=99,mx=-99;b.m.forEach(function(r){r.forEach(function(v){mn=Math.min(mn,v);mx=Math.max(mx,v);});});
+ var h='<tr><th class="rl">rpm＼kPa</th>'+KA.map(function(k){return '<th>'+k+'</th>';}).join('')+'</tr>';
+ for(var i2=0;i2<12;i2++){h+='<tr><th class="rl">'+RA[i2]+'</th>';for(var l=0;l<8;l++){var v=b.m[i2][l];h+='<td style="background:'+col(v,mn,mx)+'">'+fh(v)+'</td>';}h+='</tr>';}
+ $('map').innerHTML=h;}
+
+// ---------- 書き出し・読み込み ----------
+function exportText(){var b=build();if(!b)return null;var base=recs('g').filter(function(r){return r.b;})[0];
+ return JSON.stringify({t:'suitori',v:1,car:'L500V',date:new Date().toISOString().slice(0,16),ra:RA,ka:KA,m:b.m,base:base?base.d:null,port:b.port?1:0,
+  recs:S.recs.map(function(r){var o={};for(var k in r)o[k]=r[k];return o;})});}
+function copyText(s){if(MM&&MM.copy){try{MM.copy(s);return true;}catch(e){}}
+ try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');document.body.removeChild(ta);if(ok)return true;}catch(e){}
+ if(navigator.clipboard){navigator.clipboard.writeText(s);return true;}return false;}
+$('bCopy').onclick=function(){var s=exportText();if(!s){toast('先に ① 基準を記録して');return;}toast(copyText(s)?'コピーした。SHIRATAKI 4スト の「吸い取ったマップを入れる」に貼って':'コピーできませんでした。「共有して保存」で');};
+$('bShare').onclick=function(){var s=exportText();if(!s){toast('先に ① 基準を記録して');return;}
+ if(MM&&MM.share){MM.share(s,'L500V 純正の点火マップ（吸い取りくん）');return;}
+ if(navigator.share){navigator.share({title:'L500V 純正の点火マップ',text:s}).catch(function(){});return;}
+ toast(copyText(s)?'共有が使えないのでコピーした':'共有できませんでした');};
+$('bImp').onclick=function(){$('impW').style.display='';$('impT').value='';$('impT').focus();};
+$('bImpNo').onclick=function(){$('impW').style.display='none';};
+$('bImpOk').onclick=function(){var s=$('impT').value,a=s.indexOf('{'),z=s.lastIndexOf('}');
+ try{var o=JSON.parse(s.slice(a,z+1));if(o.t!=='suitori'||!o.recs)throw 0;
+  S.recs=o.recs.filter(function(r){return r&&(r.k==='g'||r.k==='v'||r.k==='i')&&typeof r.d==='number'&&typeof r.r==='number';});
+  S.recs.forEach(function(r,i){if(!r.t)r.t=Date.now()-i;});save();render();$('impW').style.display='none';toast('戻しました（'+S.recs.length+' 件）');}
+ catch(e){toast('吸い取りくんの文字じゃないみたい');}};
+var clrArm=0;$('bClr').onclick=function(){if(Date.now()-clrArm>3000){clrArm=Date.now();toast('もう一度押すと測った分を全部消す');return;}clrArm=0;S.recs=[];S.port='a';save();render();toast('全部消しました');};
+
+// ---------- そのほか ----------
+Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){b.onclick=function(){S.tab=b.getAttribute('data-t');save();render();window.scrollTo(0,0);};});
+$('mP').onclick=function(){S.meth='pump';save();render();};$('mB').onclick=function(){S.meth='box';save();render();};
+$('unit').onchange=function(){S.unit=this.value;save();render();showLive();};
+$('port').onchange=function(){S.port=this.value;save();render();};
+$('pd').oninput=function(){var d=parseFloat(this.value);if(!(d>20&&d<400)){$('pdo').textContent='直径を入れると、印の間隔が出る。';return;}
+ var one=Math.PI*d/360;$('pdo').innerHTML='1° ＝ <b>'+one.toFixed(2)+' mm</b>　5° ＝ '+(one*5).toFixed(1)+' mm　10° ＝ '+(one*10).toFixed(1)+' mm<br>20° ＝ '+(one*20).toFixed(1)+' mm　30° ＝ '+(one*30).toFixed(1)+' mm　40° ＝ '+(one*40).toFixed(1)+' mm（どれも切り欠きから、ふちに沿って測る）';ls('pd',String(d));};
+(function(){var d=ls('pd');if(d){$('pd').value=d;$('pd').oninput();}})();
+$('appV').textContent='点火マップ吸い取りくん '+(MM&&MM.version?MM.version():'（ブラウザ）')+'　回転と負圧はマップ見る君のファーム 1.1 以上から読む';
+var rT=0;window.addEventListener('resize',function(){clearTimeout(rT);rT=setTimeout(render,150);});
+window.__mmBack=function(){if($('impW').style.display===''){$('bImpNo').onclick();return true;}if(S.tab!=='prep'){S.tab='prep';save();render();return true;}return false;};
+render();showLive();poll();
+})();
+</script></body></html>
