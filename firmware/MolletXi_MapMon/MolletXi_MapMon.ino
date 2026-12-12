@@ -40,7 +40,7 @@
 #include "page.h"
 #include "WaterTemp.h"
 
-#define FW_VER "1.1.0"
+#define FW_VER "1.1.1"
 #define AP_SSID "MapMiru-L500V"
 #define AP_PASS "molletxi"
 

@@ -115,13 +115,13 @@ CHECK_TABLE = '<div class="tw"><table class="stack test"><thead><tr><th>テス�
     f"<tr><td>{a}</td><td><b>{c}</b></td><td>{d}</td></tr>" for a, c, d in CHECKS) + "</tbody></table></div>"
 
 TROUBLE = [
-    ("Wi-Fi「MapMiru-L500V」が出てこない", "ESP32 の青い LED が点くか。ESP32 の向き（USB が右）と、上のヘッダの行（a か b）。書き込み直して、モニタの st で「マップ見る君 1.1.0」と出るか"),
+    ("Wi-Fi「MapMiru-L500V」が出てこない", "ESP32 の青い LED が点くか。ESP32 の向き（USB が右）と、上のヘッダの行（a か b）。書き込み直して、モニタの st で「マップ見る君 1.1.1」と出るか"),
     ("アプリで「接続」してもつながらない", "A5L（Android 9）などは、先に設定の Wi-Fi で MapMiru-L500V（パスワード molletxi）につないでからアプリを開く。ブラウザで http://192.168.4.1 も試す"),
     ("エンジンがかかっても回転 0", "⑦ の線と分けた所。PC817 の向き（丸い印が左下）。1N4007 の向き（帯がコイルの − 側）。⑨ に 12V が来ているか"),
     ("回転がふらつく・倍に出る", "⑦ の線を、プラグコードとコイルの太い線から離して通す"),
     ("負圧の数字がおかしい", "アプリの「設定」→ 負圧センサーの種類が「スズキ 18590-82C00」か。止まっている時に「大気で合わせる」。ホースの抜けと、取り場所（インマニ）"),
     ("水温が「センサーなし」", "⑧ の線が切れている。R5・R6 が付いていない。センサーのアースと ⑩ が同じエンジンにつながっているか"),
-    ("水温の数字が合わない", "お湯と温度計で校正する（アプリの「設定」→ 水温を合わせる）。メーターにつながっていた線は外して、箱だけにつなぐ"),
+    ("水温の数字が合わない", "アプリの「設定」→「水温を合わせる」で、朝イチ（その日の気温）か、サーモが開いた時（上のホースが急に熱くなった時、だいたい 84℃）に押す。メーターにつながっていた線は外して、箱だけにつなぐ"),
     ("エンジンの調子が変わった", "見るだけなので点火は変わらないはず。⑦ の分けた所が、ほかの線や車体にさわっていないか。⑦ を外せば元どおり"),
 ]
 TROUBLE_TABLE = '<div class="tw"><table class="stack"><thead><tr><th>こうなった</th><th>見る所</th></tr></thead><tbody>' + "".join(
@@ -173,7 +173,7 @@ pre,.scroll{{overflow-x:auto}}.scroll a{{flex:none}}code{{overflow-wrap:anywhere
 <header class="band top"><div class="in">
   <h1>マップ見る君 の作り方</h1>
   <p class="lead">L500V の回転（コイルの −）と負圧と水温を読んで、点火マップの上で今どこを走っているかを、スマホや A5L に出す箱。点火にはさわらない（見るだけ）。ESP32・電源・回転を拾う所・負圧・水温を、5×7cm の穴あき基板 1 枚にまとめる。上から順にやれば完成する。チェックを付けた所は、このページを開き直しても残る。</p>
-  <p class="meta">ファーム マップ見る君 1.1.0 ／ アプリ MapMiru 1.1.0 ／ 製作者 Naohisa Akiyama</p>
+  <p class="meta">ファーム マップ見る君 1.1.1 ／ アプリ MapMiru 1.2.0 ／ 製作者 Naohisa Akiyama</p>
   <div class="flow">
     <div class="fc"><span class="tag" style="background:#e07b00">入力</span><h3>エンジンの線</h3><p>コイルの −・負圧センサー・IG の 12V</p></div>
     <div class="fc"><span class="tag" style="background:#16181b">基板の下半分</span><h3>拾って下げる</h3><p>PC817 でコイルの − の火花を拾う。負圧の電圧を ESP32 が読める大きさに</p></div>
@@ -222,7 +222,7 @@ td.hs .hole{{margin:1px 0}}
   <h3>車まわり</h3>
   {steps("nc", [("ヒューズ 2A とホルダー", "IG → ⑨"), ("負圧センサー スズキ 18590-82C00（3 ピン）", "ジムニー JA11 用。ホースと、インマニから取る口"), ("水温センサー", "エンジンに付いている純正の物をそのまま使う"), ("コイルの − から分ける物", "エレタップか、はんだ付けと熱収縮チューブ"), ("線", "細い線（0.3〜0.5sq）"), ("箱", "車内に付ける")])}
   <h3>書き込み</h3>
-  {steps("nd", [("スマホの書き込む君と OTG アダプタ", ""), ("MolletXi_MapMon.merged.bin（1.1.0）", '<a href="https://noixi749.github.io/Mollet-Xi/flash/#mapmon">書き込みページ</a>の「マップ見る君」'), ("アプリ MapMiru.apk（1.1.0）", '<a href="https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk">ここから</a>')])}
+  {steps("nd", [("スマホの書き込む君と OTG アダプタ", ""), ("MolletXi_MapMon.merged.bin（1.1.1）", '<a href="https://noixi749.github.io/Mollet-Xi/flash/#mapmon">書き込みページ</a>の「マップ見る君」'), ("アプリ MapMiru.apk（1.2.0）", '<a href="https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk">ここから</a>')])}
 </div></section>
 
 <section class="band alt" id="count"><div class="in">
@@ -273,7 +273,7 @@ td.hs .hole{{margin:1px 0}}
 
 <section class="band alt" id="write"><div class="in">
   <h2>8　書き込み</h2>
-  {steps("wr", [("書き込みページで MolletXi_MapMon.merged.bin を落とす", '<a href="https://noixi749.github.io/Mollet-Xi/flash/#mapmon">書き込みページの「マップ見る君」</a>（1.1.0）'), ("ESP32 をスマホに OTG でつないで、書き込む君で書く", "⑨ の 12V は外しておく。基板に差したままでいい"), ("書き込む君のモニタで st", "「マップ見る君 1.1.0」と出れば OK")])}
+  {steps("wr", [("書き込みページで MolletXi_MapMon.merged.bin を落とす", '<a href="https://noixi749.github.io/Mollet-Xi/flash/#mapmon">書き込みページの「マップ見る君」</a>（1.1.1）'), ("ESP32 をスマホに OTG でつないで、書き込む君で書く", "⑨ の 12V は外しておく。基板に差したままでいい"), ("書き込む君のモニタで st", "「マップ見る君 1.1.1」と出れば OK")])}
 </div></section>
 
 <section class="band" id="bench"><div class="in">

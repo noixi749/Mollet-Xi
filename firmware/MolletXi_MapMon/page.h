@@ -33,6 +33,8 @@ button.demo{background:#5a3d0a;border-color:#c98a1b}
 #ov td{padding:2px 4px;border-bottom:1px solid #222a33}
 #ov td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #ov b.sec{display:block;margin-top:12px}
+#ov .sub{margin-top:8px;font-size:13.5px;color:#c9ced4}
+#ov .now{font-variant-numeric:tabular-nums;color:#e8eaed}
 #msg{color:#f3c84b;min-height:1.2em}
 a{color:#8cc4ff}
 @media (orientation:portrait){#app{flex-direction:column}#left{flex:none}#tachoW{flex:none;height:30vh}}
@@ -73,9 +75,19 @@ a{color:#8cc4ff}
  <b class="sec">大気で合わせる</b>
  <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button><button id="bCalR">合わせた分を消す</button></div>
- <b class="sec">水温を合わせる（やらなくても目安は出る）</b>
- <div class="hint">センサーを外してなべのお湯に入れ、温度計と並べる。センサーのネジの所を箱の GND にワニ口でつなぐ。数字が落ち着いたら温度計の温度を入れて押す。お湯の温度を変えて 2〜3 回（40℃・70℃・沸騰で 100℃ など）。</div>
- <div class="row"><input id="cW" type="number" value="80" step="1"><button id="bWcal">今の水温を この ℃ にする</button><button id="bWclr">校正を消す</button></div>
+ <b class="sec">水温を合わせる</b>
+ <div class="hint">しなくても目安の数字は出る。合わせるなら、下のどれかの時に押す。1 回押すと 1 点。朝イチとサーモの 2 点がそろうと、よく合う。</div>
+ <div class="hint">今：<span class="now" id="wNow">--</span>（センサー <span class="now" id="wRo">--</span>）・校正 <span class="now" id="wNn">-</span></div>
+ <div class="sub">① 朝イチ（一晩置いて、エンジンをかける前にキー ON）</div>
+ <div class="row">その日の気温<input id="wA" type="number" value="10" step="1">℃<button id="bWa">今を 気温にする</button></div>
+ <div class="sub">② サーモが開いた時（暖まっていく途中で、ラジエーターの上のホースが急に熱くなった時。ダイハツの軽はだいたい 84℃）</div>
+ <div class="row"><input id="wT" type="number" value="84" step="1">℃<button id="bWt">今を この温度にする</button></div>
+ <div class="sub">③ 温度計で測った時（非接触温度計でサーモスタットの所の金属・お湯に入れた時）</div>
+ <div class="row"><input id="cW" type="number" value="80" step="1">℃<button id="bWcal">今を この温度にする</button></div>
+ <div class="row"><button id="bWclr">校正を消す（目安に戻す）</button></div>
+ <b class="sec">水温の色</b>
+ <div class="hint">この温度から数字の色が変わる。アイドリングでファンが回る前に黄色になるなら、少し上げる。</div>
+ <div class="row">黄<input id="wY" type="number" value="95" step="1">℃ 赤<input id="wRd" type="number" value="100" step="1">℃<button id="bWs">決める</button></div>
  <b class="sec">滞在を消す</b>
  <div class="hint">どのマスに何秒いたかと、最大回転を 0 にする。2 回押すと消える。</div>
  <div class="row"><button id="bHr">滞在を消す</button></div>
@@ -95,6 +107,7 @@ a{color:#8cc4ff}
 (function(){
 'use strict';
 var YEL=6000, RED=6900, TMAX=8000, WYEL=95, WRED=100;
+try{var _y=parseFloat(localStorage.getItem('mm-wy')),_r=parseFloat(localStorage.getItem('mm-wr'));if(_y>0&&_r>_y){WYEL=_y;WRED=_r;}}catch(e){}
 var RA=[600,800,1000,1500,2000,2500,3000,3500,4000,5000,6000,7500];
 var KA=[25,35,45,55,65,75,85,100];
 var M=null, H=null, HT=0, mode=0; // 0=進角 1=滞在
@@ -303,6 +316,7 @@ function fillInfo(){$('iA').textContent=MM?MM.version():'ブラウザ';$('iV').t
  $('iO').textContent=(info.ofs!=null?(info.ofs>0?'+':'')+info.ofs+' kPa':'-');$('iN').textContent=(info.n!=null?info.n:'-');
  $('iWr').textContent=info.wo?(info.wr+' Ω'):(info.wo===0?'なし（線が切れている）':'-');
  $('iWn').textContent=info.wn!=null?(info.wn?info.wn+' 点':'まだ（目安の曲線）'):'-';
+ $('wNow').textContent=cur.ok&&cur.w!=null?(cur.w.toFixed(1)+' ℃'):'--';$('wRo').textContent=$('iWr').textContent;$('wNn').textContent=$('iWn').textContent;
  $('iT').textContent=Math.round(HT/60)+' 分';
  for(var i=0;i<3;i++)$('m'+i).className=(info.mst===i)?'on':'';
  autoFill();}
@@ -335,8 +349,17 @@ function need11(){if(info.wo===undefined&&info.v){$('msg').textContent='ファ�
 $('bCal').onclick=function(){if(demo)return ng();post('/cal?k='+encodeURIComponent($('cK').value)).then(function(j){
  $('msg').textContent=j.ok?('合わせました（'+(j.ofs>0?'+':'')+j.ofs+' kPa）'):j.e;if(j.ok)info.ofs=j.ofs;}).catch(ng);};
 $('bCalR').onclick=function(){if(demo)return ng();post('/calr').then(function(){info.ofs=0;$('msg').textContent='合わせた分を消しました';}).catch(ng);};
-$('bWcal').onclick=function(){if(demo)return ng();if(need11())return;post('/wcal?t='+encodeURIComponent($('cW').value)).then(function(j){
- $('msg').textContent=j.ok?('覚えました（校正 '+j.wn+' 点）'):j.e;if(j.ok)info.wn=j.wn;}).catch(ng);};
+function wcal(id){if(demo)return ng();if(need11())return;var v=parseFloat($(id).value);
+ if(!(v>-20&&v<130)){$('msg').textContent='温度は −20〜130℃ で入れてください';return;}
+ post('/wcal?t='+encodeURIComponent(v)).then(function(j){
+ $('msg').textContent=j.ok?('今を '+v+'℃ として覚えました（校正 '+j.wn+' 点）'):j.e;if(j.ok)info.wn=j.wn;}).catch(ng);}
+$('bWa').onclick=function(){wcal('wA');};
+$('bWt').onclick=function(){wcal('wT');};
+$('bWcal').onclick=function(){wcal('cW');};
+$('wY').value=WYEL;$('wRd').value=WRED;
+$('bWs').onclick=function(){var y=parseFloat($('wY').value),r=parseFloat($('wRd').value);
+ if(!(y>40&&y<130&&r>y&&r<=135)){$('msg').textContent='黄は 40〜130℃、赤は黄より上にしてください';return;}
+ WYEL=y;WRED=r;try{localStorage.setItem('mm-wy',y);localStorage.setItem('mm-wr',r);}catch(e){}show();$('msg').textContent='水温の色を 黄 '+y+'℃・赤 '+r+'℃ にしました';};
 $('bWclr').onclick=function(){if(demo)return ng();if(need11())return;post('/wclr').then(function(){info.wn=0;$('msg').textContent='水温の校正を消しました（目安の曲線に戻る）';}).catch(ng);};
 var hrArm=0;
 $('bHr').onclick=function(){if(demo){dm.H.forEach(function(r){for(var i=0;i<8;i++)r[i]=0;});dm.HT=0;HT=0;dm.mr=0;$('msg').textContent='デモの滞在を消しました';dirty=true;return;}
