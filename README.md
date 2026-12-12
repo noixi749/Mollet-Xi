@@ -69,6 +69,7 @@ https://noixi749.github.io/Mollet-Xi/flash/#meter
 - ファーム：https://noixi749.github.io/Mollet-Xi/flash/#mapmon（元のファイルは `firmware/MolletXi_MapMon/`）
 - アプリ：[MapMiru.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk)（1.1.0）。開くと Wi-Fi「MapMiru-L500V」にアプリの中からつなぐ（最初の 1 回だけ「接続」を押す）。モバイルデータはそのまま使える。画面はつけっぱなし、「全画面」で横向き。ファームの更新もアプリの「設定」からできる。
 - `app/mapmiru/` を変えて main に置くと、GitHub Actions が `apk/MapMiru.apk` を作る（記録は `apk/mapmiru-build.txt`）。
+- 作り方：アプリ [MapMiruGuide.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiruGuide.apk)（素人向け。□ を押した所は残る・図を押すと大きくなる）、PDF は `hardware/mapmon-one/`。`app/mapmiru-guide/` を変えて main に置くと `apk/MapMiruGuide.apk` を作る。
 - ブラウザで見る時は、今までどおり Wi-Fi「MapMiru-L500V」につないで http://192.168.4.1 。
 
 ## APK の入れ方
