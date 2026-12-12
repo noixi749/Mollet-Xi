@@ -64,9 +64,10 @@ https://noixi749.github.io/Mollet-Xi/flash/#meter
 
 ## マップ見る君
 
-- L500V の回転（コイルの −）と負圧を読んで、点火マップの上で今どこを走っているかをスマホに出す ESP32 の箱。点火はさわらない（見るだけ）。
+- L500V の回転（コイルの −）と負圧と水温（純正センサー）を読んで、点火マップの上で今どこを走っているかをスマホに出す ESP32 の箱。点火はさわらない（見るだけ）。5×7 の穴あき基板 1 枚で作る。
+- 画面：右に正方形の点火マップ、左にタコと数字（負圧・水温・進角・最大回転）。「デモ」で箱なしでも動く。専用スマホにするなら「設定」→「自動で開く」を入れると、エンジンをかけた時（車の USB で充電が始まった時）に勝手に開いて全画面になる。負圧センサーはスズキ 18590-82C00（初めの設定）・トヨタ型・MPX4250AP から選ぶ。
 - ファーム：https://noixi749.github.io/Mollet-Xi/flash/#mapmon（元のファイルは `firmware/MolletXi_MapMon/`）
-- アプリ：[MapMiru.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk)（1.0.0）。開くと Wi-Fi「MapMiru-L500V」にアプリの中からつなぐ（最初の 1 回だけ「接続」を押す）。モバイルデータはそのまま使える。画面はつけっぱなし、「全画面」で横向き。ファームの更新もアプリの「設定」からできる。
+- アプリ：[MapMiru.apk](https://noixi749.github.io/Mollet-Xi/apk/MapMiru.apk)（1.1.0）。開くと Wi-Fi「MapMiru-L500V」にアプリの中からつなぐ（最初の 1 回だけ「接続」を押す）。モバイルデータはそのまま使える。画面はつけっぱなし、「全画面」で横向き。ファームの更新もアプリの「設定」からできる。
 - `app/mapmiru/` を変えて main に置くと、GitHub Actions が `apk/MapMiru.apk` を作る（記録は `apk/mapmiru-build.txt`）。
 - ブラウザで見る時は、今までどおり Wi-Fi「MapMiru-L500V」につないで http://192.168.4.1 。
 

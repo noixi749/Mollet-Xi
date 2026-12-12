@@ -2,7 +2,11 @@ package com.noixi.mapmiru;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -16,6 +20,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -40,6 +46,10 @@ import java.util.concurrent.Executors;
   ESP32（ファーム MolletXi_MapMon）が出す Wi-Fi「MapMiru-L500V」に、アプリの中からつなぐ。
   スマホのモバイルデータはそのまま使える（この Wi-Fi はアプリだけが使う）。
   画面は assets/index.html。ESP32 への読み書きは、ここ（Java）が Wi-Fi を指定して行う。
+  専用スマホ（「自動で開く」ON）の時：
+  ・充電が始まったら（キー ON で車の USB に電気が来たら）AutoService がこの画面を前に出す
+  ・Wi-Fi はスマホの設定で保存した MapMiru-L500V に自動でつながるのを使う（「接続」の画面を出さない）
+  ・全画面・横向き。充電が止まって 20 秒たったら画面を閉じる（スマホは眠る）
 */
 public class MainActivity extends Activity {
     static final String SSID = "MapMiru-L500V";
@@ -47,6 +57,8 @@ public class MainActivity extends Activity {
     static final String BASE = "http://192.168.4.1";
     static final int REQ_PERM = 1;
     static final int REQ_FILE = 2;
+    static final int REQ_NOTIF = 3;
+    static final long SLEEP_MS = 20000;
 
     WebView web;
     final Handler h = new Handler(Looper.getMainLooper());
@@ -60,6 +72,14 @@ public class MainActivity extends Activity {
     volatile String state = "none";
     volatile boolean uploading = false;
     boolean fs = false;
+    boolean auto = false;
+    BroadcastReceiver powerRx;
+    final Runnable sleepR = new Runnable() {
+        public void run() {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            finish();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -67,7 +87,10 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.parseColor("#0b0d10"));
         getWindow().setNavigationBarColor(Color.parseColor("#0b0d10"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        auto = AutoService.isAuto(this);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0b0d10"));
@@ -81,8 +104,69 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         watchWifi();
-        if (hasPerms()) requestSpec();
+        if (auto) {
+            // 専用スマホ：スマホの設定で保存した Wi-Fi に自動でつながるのを待つ（「接続」の画面は出さない）
+            state = "sys";
+            AutoService.start(this);
+            fs = true;
+        } else if (hasPerms()) requestSpec();
         else requestPermissions(needPerms(), REQ_PERM);
+        watchPower();
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        setIntent(in);
+        handleIntent(in);
+    }
+
+    void handleIntent(Intent in) {
+        if (in == null || !in.getBooleanExtra("auto", false)) return;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(AutoService.ID_GO);
+        } catch (Exception ignored) { }
+        h.removeCallbacks(sleepR);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (auto) { fs = true; applyFs(); }
+    }
+
+    // 充電が止まったら（エンジンを切ったら）20 秒で画面を閉じる。つながったら取り消す
+    void watchPower() {
+        powerRx = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent in) {
+                String a = in.getAction();
+                if (Intent.ACTION_POWER_DISCONNECTED.equals(a)) {
+                    if (auto) { h.removeCallbacks(sleepR); h.postDelayed(sleepR, SLEEP_MS); }
+                } else if (Intent.ACTION_POWER_CONNECTED.equals(a)) {
+                    h.removeCallbacks(sleepR);
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_POWER_CONNECTED);
+        f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(powerRx, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(powerRx, f);
+        } catch (Exception e) {
+            powerRx = null;
+        }
+    }
+
+    void openSettings(String action, boolean withPkg) {
+        try {
+            Intent i = new Intent(action);
+            if (withPkg) i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception ignored) { }
+        }
     }
 
     @Override
@@ -101,6 +185,8 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         unreg(cbSpec); cbSpec = null;
         unreg(cbWifi); cbWifi = null;
+        h.removeCallbacks(sleepR);
+        if (powerRx != null) { try { unregisterReceiver(powerRx); } catch (Exception ignored) { } powerRx = null; }
         pool.shutdownNow();
         upPool.shutdownNow();
         super.onDestroy();
@@ -138,7 +224,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         // 許可がなくても一度は試す（機種によってはいらない）
-        requestSpec();
+        if (code == REQ_PERM) requestSpec();
     }
 
     // ---------- Wi-Fi ----------
@@ -375,6 +461,73 @@ public class MainActivity extends Activity {
                     i.setType("*/*");
                     try { startActivityForResult(i, REQ_FILE); }
                     catch (Exception e) { fw("ng", 0, "ファイルを選ぶ画面が開けません"); }
+                }
+            });
+        }
+
+        // ---- 専用スマホ（エンジンをかけたら勝手に開く） ----
+        @JavascriptInterface
+        public String autoInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                o.put("auto", AutoService.isAuto(MainActivity.this));
+                o.put("sdk", Build.VERSION.SDK_INT);
+                o.put("overlay", Settings.canDrawOverlays(MainActivity.this));
+                boolean notif = nm != null && nm.areNotificationsEnabled();
+                if (Build.VERSION.SDK_INT >= 33)
+                    notif = notif && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                o.put("notif", notif);
+                o.put("fsiNeed", Build.VERSION.SDK_INT >= 34);
+                o.put("fsi", Build.VERSION.SDK_INT < 34 || (nm != null && nm.canUseFullScreenIntent()));
+                o.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
+                o.put("plugged", AutoService.plugged(MainActivity.this));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void setAuto(final boolean on) {
+            h.post(new Runnable() {
+                public void run() {
+                    AutoService.prefs(MainActivity.this).edit().putBoolean("auto", on).apply();
+                    auto = on;
+                    if (on) {
+                        AutoService.start(MainActivity.this);
+                        if (Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                    } else {
+                        AutoService.stop(MainActivity.this);
+                        h.removeCallbacks(sleepR);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAutoSetting(final String what) {
+            h.post(new Runnable() {
+                public void run() {
+                    if ("overlay".equals(what)) openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
+                    else if ("notif".equals(what)) {
+                        if (Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                        else {
+                            try {
+                                Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                                i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                                startActivity(i);
+                            } catch (Exception e) { openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); }
+                        }
+                    }
+                    else if ("fsi".equals(what) && Build.VERSION.SDK_INT >= 34) openSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, true);
+                    else if ("battery".equals(what)) openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true);
+                    else if ("wifi".equals(what)) openSettings(Settings.ACTION_WIFI_SETTINGS, false);
                 }
             });
         }
