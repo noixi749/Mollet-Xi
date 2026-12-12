@@ -85,11 +85,17 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
         askPerms();
+        // 「ナビが起きたら自動で開く」が入なら、見張り役が止まっていても起こし直す
+        if (WakeService.isOn(this)) WakeService.start(this, false);
     }
+
+    // 見張り役（WakeService）が「もう前に出ているか」を見る用
+    static volatile boolean shown = false;
 
     @Override
     protected void onStart() {
         super.onStart();
+        shown = true;
         visible = true;
         String a = sp.getString("addr", "");
         if (a.length() > 0) {
@@ -101,6 +107,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        shown = false;
         visible = false;
         stopScan();
         wantConnected = false;
@@ -488,6 +495,15 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean isFull() { return fs; }
+
+        // ナビが起きたら自動で開く（A5L など Android 9 のナビ用）
+        @JavascriptInterface
+        public boolean getAuto() { return WakeService.isOn(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setAuto(final boolean on) {
+            h.post(new Runnable() { public void run() { WakeService.setOn(MainActivity.this, on); } });
+        }
 
         @JavascriptInterface
         public String version() {

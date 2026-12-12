@@ -159,6 +159,10 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
  <div class="row"><button id="bRead">箱のマップを読む</button><button id="bSend">この画面のマップを箱に送る</button><button id="bDef" class="warn">最初のマップに戻す</button></div>
  <div class="hint">書きかえはすぐ効く。箱はエンジンが止まった時に自動で覚える（<span id="dirtyTxt">-</span>）。</div>
  <hr>
+ <b>ナビ（A5L など）</b>
+ <div class="row"><button id="bAuto">ナビが起きたら自動で開く：切</button></div>
+ <div class="hint">ナビの電源が入った時と、エンジンをかけて眠り（BGSleep）から起きた時に、このアプリを開く。メーターのまま閉じておけばメーターで開く。通知に「待機中」と出ていれば動いている。Android 9 のナビ用（Android 10 以上のスマホでは勝手には開かない）。</div>
+ <hr>
  <table style="width:100%;font-size:13px">
   <tr><td>アプリ / ファーム</td><td id="iVer" style="text-align:right">-</td></tr>
   <tr><td>最高回転</td><td id="iMx" style="text-align:right">-</td></tr>
@@ -438,7 +442,10 @@ function fillSet(force){if(!cfg)return;if(opened==='ovSet'&&!force)return;
 function fillInfo(){$('iVer').textContent=(S4?S4.version():'ブラウザ')+' / '+(cfg?cfg.ver:'-');
  $('iMx').textContent=live.mx!=null?live.mx+' rpm':'-';$('iSp').textContent=live.sp!=null?live.sp+' / '+live.lt+' / '+live.rj:'-';
  $('iDw').textContent=live.dw!=null?(live.dw/1000).toFixed(2)+' ms':'-';$('dirtyTxt').textContent=live.d?'まだ覚えていない変更あり':'覚えている';fillWNow();}
-$('bSet').onclick=function(){if(!cfg)cfg=demoCfg();fillSet(true);fillInfo();$('wThr').value=WTHR;if(wtc.pu==null&&cfg.wpu)wtc.pu=cfg.wpu;fillWt();$('setMsg').textContent=demo?'デモ中：ここの設定はデモの中だけで使う':'';openOv('ovSet');};
+function showAuto(){var on=!!(S4&&S4.getAuto&&S4.getAuto());$('bAuto').textContent='ナビが起きたら自動で開く：'+(on?'入':'切');$('bAuto').className=on?'on':'';}
+$('bAuto').onclick=function(){if(!S4||!S4.setAuto){toast('アプリの中で使ってください');return;}
+ var on=!S4.getAuto();S4.setAuto(on);setTimeout(showAuto,150);toast(on?'ナビが起きたらこのアプリを開くようにした':'自動で開くのをやめた');};
+$('bSet').onclick=function(){if(!cfg)cfg=demoCfg();fillSet(true);fillInfo();showAuto();$('wThr').value=WTHR;if(wtc.pu==null&&cfg.wpu)wtc.pu=cfg.wpu;fillWt();$('setMsg').textContent=demo?'デモ中：ここの設定はデモの中だけで使う':'';openOv('ovSet');};
 function demoCfg(){return {mode:0,fix:100,trig:100,dw:2500,lim:7200,cr:500,edge:0,trim:0,ver:'-'};}
 $('bApply').onclick=function(){
  var want={trim:Math.max(-100,Math.min(100,Math.round(parseFloat($('sTrim').value)*2)*5)),mode:+$('sMode').value,fix:Math.round(parseFloat($('sFix').value)*10),trig:Math.round(parseFloat($('sTrig').value)*10),dw:Math.round(parseFloat($('sDw').value)*1000),lim:+$('sLim').value,cr:+$('sCr').value,edge:+$('sEdge').value};
