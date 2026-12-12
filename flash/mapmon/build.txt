@@ -1,9 +1,9 @@
 結果 OK（success）
-時刻 2026-12-12 22:01
-ファーム 1.1.0
-コミット a245b7c
-アプリ 1007920 バイト・全部入り 1073456 バイト
-Sketch uses 1007777 bytes (51%) of program storage space. Maximum is 1966080 bytes.
+時刻 2026-12-12 22:20
+ファーム 1.1.1
+コミット 1330365
+アプリ 1010176 バイト・全部入り 1075712 バイト
+Sketch uses 1010033 bytes (51%) of program storage space. Maximum is 1966080 bytes.
 
 --- コンパイルの記録（最後の方） ---
 /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino: In function 'void onSpark()':
@@ -13,5 +13,5 @@ Sketch uses 1007777 bytes (51%) of program storage space. Maximum is 1966080 byt
 /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino:94:3: warning: '++' expression of 'volatile'-qualified type is deprecated [-Wvolatile]
    94 |   pulses++;
       |   ^~~~~~
-Sketch uses 1007777 bytes (51%) of program storage space. Maximum is 1966080 bytes.
+Sketch uses 1010033 bytes (51%) of program storage space. Maximum is 1966080 bytes.
 Global variables use 49616 bytes (15%) of dynamic memory, leaving 278064 bytes for local variables. Maximum is 327680 bytes.
