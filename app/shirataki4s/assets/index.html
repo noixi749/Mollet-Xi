@@ -58,6 +58,33 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
 @keyframes wb{50%{background:#5c0e09}}
 #wWarn small{display:block;font-size:13px;font-weight:500;opacity:.92;letter-spacing:0;margin-top:3px}
 #wPts{font-size:13px;color:#cfd6dd;margin:4px 0}
+/* メーター（A5L などの横長画面用。2 段 × 3 列） */
+#meter{position:fixed;inset:0;z-index:4;background:#0b0d10;display:none;flex-direction:column}
+#meter.show{display:flex}
+#mHead{display:flex;align-items:center;gap:10px;padding:5px 10px;font-size:clamp(13px,2.4vh,18px);color:#8b939c;white-space:nowrap}
+#mHead .sp{flex:1}
+#mDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c0392b}
+#mHead button{padding:6px 14px;font-size:clamp(14px,2.6vh,19px)}
+#mGas{display:none;background:#2d5a36;border-color:#3f7a4a}
+#mGas.show{display:inline-block}
+#mGrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:8px;padding:0 8px 8px;min-height:0}
+.tile{position:relative;background:#141a21;border:1px solid #232b35;border-radius:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;min-width:0;min-height:0}
+.tile:active{border-color:#4b78bd}
+.tile .tl{position:absolute;left:12px;top:8px;font-size:clamp(14px,3.4vh,26px);color:#8b939c;white-space:nowrap}
+.tile .tv{font-size:clamp(40px,min(20vh,12vw),180px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-2px;white-space:nowrap}
+.tile .tv.txt{font-size:clamp(28px,min(10vh,6vw),90px);letter-spacing:0}
+.tile .tu{font-size:clamp(14px,3.6vh,28px);color:#8b939c;margin-top:4px;min-height:1em}
+.tile .tb{position:absolute;left:10px;right:10px;bottom:10px;height:clamp(8px,2.4vh,18px);background:#262b32;border-radius:4px;overflow:hidden;display:none}
+.tile .tbf{position:absolute;left:0;top:0;bottom:0;width:0;background:#3cbe5a}
+.tile.bar .tb{display:block}
+.tile.bar .tv{margin-top:-2vh}
+.tile.cold .tv{color:#6fb4ff}.tile.near .tv{color:#f0c828}.tile.hot .tv{color:#ff4a3d}.tile.cut .tv{color:#d27ae8}
+.tile.alarm{background:#b3221a;border-color:#ff6a5d;animation:wb .9s steps(2,jump-none) infinite}
+.tile.alarm .tv,.tile.alarm .tl,.tile.alarm .tu{color:#fff}
+@media (orientation:portrait){#mHead .hint{display:none}#mGrid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr)}.tile .tv{font-size:clamp(36px,min(11vh,18vw),150px)}}
+#items div{padding:11px 8px;border-bottom:1px solid #222a33;font-size:16px}
+#items div:active{background:#1d232b}
+#items div.cur{color:#7fd1ff;font-weight:700}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#222a33;border:1px solid #3a4452;padding:8px 14px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:90%}
 </style></head><body>
 <div id="app">
@@ -69,7 +96,7 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
   <div class="blk"><span class="lb">電池</span><span class="mid" id="vv">--<span class="u">V</span></span></div>
   <div id="right">
    <div id="st"><span id="modeTag">-</span> <span id="dot"></span><span id="stt">つないでいません</span></div>
-   <div class="btns"><button id="bDemo">デモ</button><button id="bConn">つなぐ</button><button id="bSet">設定</button><button id="bFs">全画面</button></div>
+   <div class="btns"><button id="bDemo">デモ</button><button id="bConn">つなぐ</button><button id="bSet">設定</button><button id="bMeter">メーター</button><button id="bFs">全画面</button></div>
   </div>
  </div>
  <div id="bar"><div id="barf"></div></div>
@@ -168,6 +195,17 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
  <div class="row"><button id="bUseBox">箱のマップを使う</button><button id="bUsePhone">スマホのマップを箱に送る</button></div>
 </div></div>
 
+<div id="meter">
+ <div id="mHead"><span id="mDot"></span><span id="mSt">-</span><span id="mMode"></span><span class="sp"></span><span class="hint">マスを押すと出す物を変えられる</span><button id="mGas">踏む</button><button id="mBack">戻る</button></div>
+ <div id="mGrid"></div>
+</div>
+
+<div class="ov" id="ovItem"><div class="card">
+ <h3>このマスに出す物</h3>
+ <div id="items"></div>
+ <div class="row"><button class="cl">やめる</button></div>
+</div></div>
+
 <div id="toast"></div>
 
 <script>
@@ -219,9 +257,9 @@ function sgn(v){return (v>0?'+':v<0?'−':'±')+fmt(Math.abs(v));}
 // ---- 今の値（デモか箱か） ----
 function cur(){
  if(demo){var mode=cfg?cfg.mode:0;var a=mode===1?(cfg.fix/10):(mode===2?(cfg.trig/10):Math.max(0,Math.min(45,mapAdv(D.rpm,D.k)+trimX10()/10)));
-  return {ok:true,r:Math.round(D.rpm),k:D.k,a:a,v:14.1,ms:1,c:D.cut?1:0,m:mode,wo:1,w:D.wt};}
+  return {ok:true,r:Math.round(D.rpm),k:D.k,a:a,v:14.1,ms:1,c:D.cut?1:0,m:mode,wo:1,w:D.wt,mx:Math.round(D.mx||0),dw:cfg?cfg.dw:2500};}
  var fresh=Date.now()-lastData<1500;
- return {ok:fresh,r:live.r,k:live.k,a:live.a,v:live.v,ms:live.ms,c:live.c,m:live.m,wo:live.wo,w:live.w};
+ return {ok:fresh,r:live.r,k:live.k,a:live.a,v:live.v,ms:live.ms,c:live.c,m:live.m,wo:live.wo,w:live.w,mx:live.mx,dw:live.dw};
 }
 
 // ---- 描く ----
@@ -253,6 +291,7 @@ function draw(){
   if(disp.x>=0){ctx.beginPath();ctx.arc(disp.x,disp.y,Math.max(6,Math.min(cw,ch)*0.2),0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#000';ctx.stroke();}}
 }
 function frame(){
+ if(meterOn){requestAnimationFrame(frame);return;} // メーターの間はマップを描かない（ナビの CPU を休ませる）
  var c=cur();
  if(c.ok&&c.r>0){layout();var k=c.ms?c.k:100,tx=cx(fidx(RA,c.r)),ty=cy(fidx(KA,k));
   if(disp.x<0){disp.x=tx;disp.y=ty;}var dx=tx-disp.x,dy=ty-disp.y;
@@ -276,6 +315,7 @@ function showNums(){
  f.style.background=c.c?'#b03ad0':(r>=RED?'#e6322a':r>=YEL?'#f0c828':'#3cbe5a');
  showWater(c);
  var m=c.ok?c.m:-1,mt=$('modeTag');mt.textContent=m===0?'マップ'+(trimH()?' '+sgn(trimH())+'°':''):m===1?'固定 '+(cfg?(cfg.fix/10):'')+'°':m===2?'パルスの所':'-';mt.className=m>=0?'m'+m:'';
+ if(meterOn)updMeter(c);
 }
 // ---- 水温 ----
 function showWater(c){var e=$('vw'),ok=!!(c.ok&&c.wo);
@@ -379,7 +419,7 @@ var opened=null;
 function openOv(id){closeOv();opened=id;$(id).className='ov show';}
 function closeOv(){if(opened){$(opened).className='ov';opened=null;}}
 Array.prototype.forEach.call(document.querySelectorAll('.cl'),function(b){b.onclick=closeOv;});
-window.onBack=function(){if(opened){closeOv();return true;}if(demo){setDemo(false);return true;}return false;};
+window.onBack=function(){if(opened){closeOv();return true;}if(meterOn){setMeter(false);return true;}if(demo){setDemo(false);return true;}return false;};
 $('bFs').onclick=function(){if(S4)S4.fullscreen();else{var e=document.documentElement;if(!document.fullscreenElement)e.requestFullscreen&&e.requestFullscreen();else document.exitFullscreen&&document.exitFullscreen();}};
 window.addEventListener('resize',function(){trail=[];disp.x=-1;dirty=true;});
 
@@ -432,10 +472,11 @@ $('bL3').onclick=function(){if(send('CFG mode 0'))$('lMsg').textContent='マッ�
 var RATIO=[0,121,67,43]; // 1km/h あたりの回転（3AT のつもり）
 var boxCfg=null;
 function setDemo(on){demo=on;if(on){boxCfg=cfg;cfg=cfg?JSON.parse(JSON.stringify(cfg)):demoCfg();if(cfg.mode!==0)cfg.mode=0;}else{if(boxCfg)cfg=boxCfg;}
- showTrim();if(on){D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35,cut:false,wt:75};$('thr').value=0;}
+ showTrim();if(on){D={thr:0,hold:false,rpm:850,spd:0,gear:1,k:35,cut:false,wt:75,mx:0};$('thr').value=0;}
+ $('mGas').className=on?'show':'';
  $('demo').className=on?'show':'';trail=[];disp.x=-1;dirty=true;status();showNums();
  setTimeout(function(){window.dispatchEvent(new Event('resize'));},50);
- if(on)toast('デモ：「踏む」を押している間アクセル全開。下の棒でも踏める');}
+ if(on)toast(meterOn?'デモ：「踏む」を押している間アクセル全開':'デモ：「踏む」を押している間アクセル全開。下の棒でも踏める');}
 $('bDemo').onclick=function(){setDemo(!demo);};
 var gas=$('gas');
 gas.addEventListener('pointerdown',function(e){D.hold=true;gas.setPointerCapture(e.pointerId);});
@@ -454,6 +495,7 @@ function demoStep(ts){
   D.rpm+=(target-D.rpm)*Math.min(1,dt*6);
   if(D.rpm>lim)D.cut=true;else if(D.rpm<lim-150)D.cut=false;
   if(D.cut)D.rpm=Math.min(D.rpm,lim+80);
+  D.mx=Math.max(D.mx||0,D.rpm);
   // 変速
   var up=2600+3600*D.thr;
   if(D.gear<3&&D.rpm>up){D.gear++;D.rpm*=RATIO[D.gear]/RATIO[D.gear-1];}
@@ -466,10 +508,58 @@ function demoStep(ts){
   $('demoInfo').textContent=['','1速','2速','3速'][D.gear]+'　'+Math.round(D.spd)+' km/h　アクセル '+Math.round(D.thr*100)+'%';}
  lastT=ts;requestAnimationFrame(demoStep);}
 
+// ---- メーター（2 段 × 3 列の 6 マス。A5L などの横長画面で全画面に出す） ----
+var ITEMS={r:{n:'回転',u:'rpm'},w:{n:'水温',u:'℃'},k:{n:'負圧',u:'kPa'},a:{n:'進角',u:'°'},
+ v:{n:'電池',u:'V'},mx:{n:'最高回転',u:'rpm'},dw:{n:'ドエル',u:'ms'},m:{n:'点火の決め方',u:''}};
+var ITEM_ORDER=['r','w','k','a','v','mx','dw','m'];
+var TL=(function(){try{var a=JSON.parse(load('mtiles'));if(a&&a.length===6&&a.every(function(k){return ITEMS[k];}))return a;}catch(e){}return ['r','w','k','a','v','mx'];})();
+var meterOn=false,mFsByUs=false,pickIdx=-1,tiles=[];
+function buildMeter(){var g=$('mGrid');g.innerHTML='';tiles=[];
+ for(var i=0;i<6;i++)(function(i){var t=document.createElement('div');t.className='tile';
+  t.innerHTML='<span class="tl"></span><span class="tv">--</span><span class="tu"></span><div class="tb"><div class="tbf"></div></div>';
+  t.onclick=function(){tileTap(i);};g.appendChild(t);
+  tiles.push({el:t,l:t.querySelector('.tl'),v:t.querySelector('.tv'),u:t.querySelector('.tu'),f:t.querySelector('.tbf')});})(i);}
+function tileVal(key,c){ // [名前, 数字, 単位, 色の組, 棒(0〜1 / -1 で無し), 文字か]
+ var ok=c.ok,it=ITEMS[key];
+ if(key==='r'){var r=ok?Math.min(c.r,BMAX):0;return [c.ok&&c.c?'回転（リミッター）':it.n,ok?String(Math.round(c.r/10)*10):'----',it.u,ok&&c.c?'cut':(r>=RED?'hot':r>=YEL?'near':''),r/BMAX];}
+ if(key==='w'){var wo=ok&&c.wo;return [ok&&!c.wo?'水温センサーなし':it.n,wo?(c.w<99.95?c.w.toFixed(1):String(Math.round(c.w))):'--',it.u,!wo?'':c.w>=WTHR?'hot':c.w>=WTHR-5?'near':c.w<60?'cold':'',-1];}
+ if(key==='k')return [ok&&!c.ms?'負圧センサーなし':it.n,ok&&c.ms?String(Math.round(c.k)):'--',it.u,'',-1];
+ if(key==='a')return [it.n,ok?c.a.toFixed(1):'--',it.u,'',-1];
+ if(key==='v')return [it.n,ok&&c.v?c.v.toFixed(1):'--',it.u,!(ok&&c.v)?'':c.v<12?'near':c.v>15.2?'hot':'',-1];
+ if(key==='mx')return [it.n,c.mx!=null&&(ok||c.mx)?String(c.mx):'--',it.u,'',-1];
+ if(key==='dw')return [it.n,ok&&c.dw!=null?(c.dw/1000).toFixed(2):'--',it.u,'',-1];
+ var m=ok?c.m:-1;return [it.n,m===0?'マップ':m===1?'固定 '+(cfg?cfg.fix/10:'')+'°':m===2?'パルスの所':'--','','',-1,true];}
+function updMeter(c){if(!tiles.length)buildMeter();c=c||cur();
+ for(var i=0;i<6;i++){var t=tiles[i],x=tileVal(TL[i],c),cls='tile'+(x[3]?' '+x[3]:'')+(x[4]>=0?' bar':'');
+  if(TL[i]==='w'&&warn.on&&!warn.mute)cls+=' alarm';
+  if(t.el.className!==cls)t.el.className=cls;
+  if(t.l.textContent!==x[0])t.l.textContent=x[0];
+  if(t.v.textContent!==x[1])t.v.textContent=x[1];
+  t.v.className='tv'+(x[5]?' txt':'');
+  if(t.u.textContent!==x[2])t.u.textContent=x[2];
+  if(x[4]>=0){t.f.style.width=(x[4]*100).toFixed(1)+'%';t.f.style.background=x[3]==='cut'?'#b03ad0':x[3]==='hot'?'#e6322a':x[3]==='near'?'#f0c828':'#3cbe5a';}}
+ $('mSt').textContent=$('stt').textContent;$('mDot').style.background=$('dot').style.background;
+ $('mMode').textContent=c.ok&&c.m>=0?'／ '+$('modeTag').textContent:'';}
+function tileTap(i){
+ if(TL[i]==='w'&&warn.on&&!warn.mute){warn.mute=true;var c=cur();checkWarn(c.ok&&c.wo?c.w:null);updMeter();toast('水温の音を止めました');return;}
+ pickIdx=i;var box=$('items');box.innerHTML='';
+ ITEM_ORDER.forEach(function(k){var d=document.createElement('div');d.textContent=ITEMS[k].n+(ITEMS[k].u?'（'+ITEMS[k].u+'）':'');if(TL[i]===k)d.className='cur';
+  d.onclick=function(){TL[pickIdx]=k;store('mtiles',JSON.stringify(TL));closeOv();updMeter();};box.appendChild(d);});
+ openOv('ovItem');}
+function setMeter(on){meterOn=on;$('meter').className=on?'show':'';store('meter',on?'1':'0');
+ if(on){if(S4&&!S4.isFull()){S4.fullscreen();mFsByUs=true;}updMeter();}
+ else{if(S4&&mFsByUs&&S4.isFull())S4.fullscreen();mFsByUs=false;trail=[];disp.x=-1;dirty=true;}}
+$('bMeter').onclick=function(){setMeter(true);};
+$('mBack').onclick=function(){setMeter(false);};
+var mGas=$('mGas');
+mGas.addEventListener('pointerdown',function(e){D.hold=true;mGas.setPointerCapture(e.pointerId);});
+mGas.addEventListener('pointerup',function(){D.hold=false;});mGas.addEventListener('pointercancel',function(){D.hold=false;});
+
 // ---- はじめ ----
 (function(){var b=$('bar');for(var r=1000;r<BMAX;r+=1000){var t=document.createElement('div');t.className='tick';t.style.left=(r/BMAX*100)+'%';b.appendChild(t);}
  [[YEL,'#f0c828'],[RED,'#e6322a']].forEach(function(a){var t=document.createElement('div');t.className='tick';t.style.left=(a[0]/BMAX*100)+'%';t.style.width='2px';t.style.background=a[1];t.style.opacity=1;b.appendChild(t);});})();
 if(S4){conn=S4.state();}
 status();showNums();showSel();showTrim();requestAnimationFrame(frame);requestAnimationFrame(demoStep);
+if(load('meter')==='1')setMeter(true); // 前にメーターで閉じたら、次もメーターで開く
 })();
 </script></body></html>
