@@ -1,11 +1,12 @@
 /*
-  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.3
+  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.4
   ----------------------------------------------------------------------
   役目：デスビのピックアップを読んで、回転×負圧のマップ（12×8）の進角で火を飛ばす。
         スマホ（アプリ「SHIRATAKI 4スト」・Bluetooth）で、今どのマスを走っているかを見ながら
         マップの数字を書きかえられる（1 マスずつ・まとめて・マップ全体の上げ下げ）。
         書きかえはすぐ効く。エンジンが止まった時に自動で覚える。
         水温（純正の水温センサー）もアプリに出す。温度はお湯と温度計で校正する。
+        車内のタコ（1.3インチ OLED・SH1106）をつなげば、回転のバーと大きい数字を出す（無くても動く）。
 
   先にやること（車の方）
     ・デスビの遠心進角を止める（おもりが動かないように固定）。負圧進角のホースは外してふさぐ
@@ -29,6 +30,7 @@
     D35 (GPIO35) … 電池の電圧。IG 12V → 100kΩ → D35 → 22kΩ → GND（D35 と GND の間に 0.1µF）
     D32 (GPIO32) … 水温。3V3 → 100Ω（1/4W）→ 水温センサーの線、センサーの線 → 10kΩ → D32、D32 → 0.1µF → GND
                    （センサーが数kΩの物なら 100Ω の代わりに 1kΩ。アプリの「引き上げ抵抗」も合わせる）
+    D21 (GPIO21) … タコの OLED の SDA   D22 (GPIO22) … タコの OLED の SCK（VDD → 3V3、GND → GND。Tacho.h の先頭）
     D2  (GPIO2)  … 基板の青い LED（点きっぱなし＝回っている、ゆっくり点滅＝待ち、速い点滅＝リミッター）
     VIN / GND    … SHIRATAKI 基板の MP1584（5.0V）
 
@@ -50,8 +52,9 @@
 #define IGN_IRAM inline __attribute__((always_inline))
 #include "IgnCore.h"
 #include "WaterTemp.h"
+#include "Tacho.h"
 
-#define FW_VER "1.3.0"
+#define FW_VER "1.4.0"
 #define BLE_NAME "SHIRATAKI-4S"
 #define SVC_UUID "5a1e0001-7c4b-4d2a-9e51-736869726174"
 #define CMD_UUID "5a1e0002-7c4b-4d2a-9e51-736869726174"
@@ -96,6 +99,8 @@ struct Cfg {
   int16_t ofs = 0;      // 負圧の補正（0.1kPa）
   int16_t trim = 0;     // マップ全体の上げ下げ（0.1°、±10°）。マップの時だけ効く
 } cfg;
+
+static OledCfg oled;  // 車内のタコの設定
 
 static Preferences prefs;
 static bool dirty = false;
@@ -221,6 +226,10 @@ static void update() {
   ign.dwellUs = dwNow;
   ign.crankRpm = cfg.cr;
   ign.cut = cutNow;
+
+  tacho::rpm = rpmNow;  // 車内のタコへ（画面は別のタスクで描く）
+  tacho::lim = cfg.lim;
+  tacho::cut = cutNow;
 }
 
 // ---- 保存 ----
@@ -240,6 +249,10 @@ static void loadAll() {
   if (prefs.getBytesLength("wt") == sizeof(WtCal)) prefs.getBytes("wt", &wt, sizeof(WtCal));
   if (wt.pu < 10 || wt.pu > 20000) wt.pu = 100;
   if (wt.n > wtemp::MAXP) wt.n = 0;
+  if (prefs.getBytesLength("oled") == sizeof(OledCfg)) prefs.getBytes("oled", &oled, sizeof(OledCfg));
+  if (oled.flip > 1) oled.flip = 0;
+  if (oled.chip > 1) oled.chip = 0;
+  if (oled.shift && (oled.shift < 2000 || oled.shift > 9900)) oled.shift = 0;
   for (int i = 0; i < wt.n; i++)
     if (!(wt.r[i] > 0.5f && wt.r[i] < 1e6f) || wt.t[i] < -400 || wt.t[i] > 1500) { wt.n = 0; break; }
 }
@@ -248,6 +261,7 @@ static void saveAll() {
   prefs.putBytes("cfg", &cfg, sizeof(Cfg));
   prefs.putBytes("wt", &wt, sizeof(WtCal));
   prefs.putUChar("mst", mst);
+  prefs.putBytes("oled", &oled, sizeof(OledCfg));
   dirty = false;
 }
 
@@ -296,6 +310,13 @@ static String statusJson() {
   s += ",\"dw\":" + String(dwNow) + ",\"mx\":" + String(rpmMax) + ",\"sp\":" + String(ign.sparks);
   s += ",\"lt\":" + String(ign.lateFires) + ",\"rj\":" + String(ign.rejects) + ",\"d\":" + String(dirty ? 1 : 0);
   s += ",\"wo\":" + String(wtOk ? 1 : 0) + ",\"w\":" + String(wtOk ? lroundf(wtC * 10) : 0) + ",\"wr\":" + String(wtOk ? lroundf(wtR) : 0) + "}";
+  return s;
+}
+static String oledJson() {
+  String s = String("{\"t\":\"msg\",\"m\":\"タコ ") + (oled.chip ? "SSD1306" : "SH1106");
+  s += tacho::addr ? String(" 0x") + String(tacho::addr, HEX) + " つながっている" : String(" 見つからない（D21・D22 を見て）");
+  s += "、向き " + String(oled.flip ? "さかさ" : "ふつう") + "、明るさ " + String(oled.bri);
+  s += "、点滅 " + String(oled.shift ? oled.shift : cfg.lim - 300) + "rpm" + (oled.shift ? "" : "（リミッターの300手前）") + "\"}";
   return s;
 }
 static void msg(const char *m) { notifyStr(String("{\"t\":\"msg\",\"m\":\"") + m + "\"}"); }
@@ -447,6 +468,21 @@ static String runCmd(String s) {
     dirty = true;
     return wtJson();
   }
+  if (c == "OLED") {  // OLED（今の様子）/ OLED FLIP 1 / OLED CHIP 1306 / OLED BRI 100 / OLED SHIFT 6800（0＝自動）
+    int p = a.indexOf(' ');
+    if (!a.length()) return oledJson();
+    String k = p < 0 ? a : a.substring(0, p);
+    int v = p < 0 ? -1 : a.substring(p + 1).toInt();
+    k.toUpperCase();
+    if (k == "FLIP" && (v == 0 || v == 1)) oled.flip = v;
+    else if (k == "CHIP" && (v == 1106 || v == 1306)) oled.chip = v == 1306 ? 1 : 0;
+    else if (k == "BRI" && v >= 1 && v <= 255) oled.bri = v;
+    else if (k == "SHIFT" && (v == 0 || (v >= 2000 && v <= 9900))) oled.shift = v;
+    else return "{\"t\":\"msg\",\"m\":\"OLED FLIP 0か1 / OLED CHIP 1106か1306 / OLED BRI 1〜255 / OLED SHIFT 回転（0＝自動）\"}";
+    tacho::apply(oled);
+    dirty = true;  // エンジンが止まったら覚える
+    return oledJson();
+  }
   if (c == "MAXR") { rpmMax = 0; return "{\"t\":\"msg\",\"m\":\"最高回転を消しました\"}"; }
   return "{\"t\":\"msg\",\"m\":\"知らない命令\"}";
 }
@@ -506,6 +542,7 @@ static void serialLoop() {
       Serial.println("CFG? MAP? SET r c v ROW r v,... CFG trig 100 CFG mode 0 CFG trim 10 BAKE SAVE DEF CAL 100");
       Serial.println("WT? WCAL 80（今の抵抗を 80℃ として覚える） WCLR（校正を消す） WPU 100（引き上げ抵抗Ω）");
       Serial.println("MST 0（負圧センサー MPX4250AP） MST 1（トヨタ型） MST 2（スズキ型）");
+      Serial.println("OLED（タコの様子） OLED FLIP 1（上下さかさ） OLED CHIP 1306（SSD1306 の画面） OLED BRI 100（明るさ） OLED SHIFT 6800（点滅の回転、0＝自動）");
       continue;
     }
     if (l == "st") {
@@ -515,6 +552,7 @@ static void serialLoop() {
       Serial.printf("負圧センサー %s（D34 %.0fmV、補正 %.1fkPa）\n", mst == 2 ? "スズキ型" : mst == 1 ? "トヨタ型" : "MPX4250AP", mvMap, cfg.ofs / 10.0f);
       if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、%.0fmV、校正 %u 点、引き上げ %uΩ）\n", wtC, wtR, mvWt, (unsigned)wt.n, (unsigned)wt.pu);
       else Serial.printf("水温 センサーなし（%.0fmV）\n", mvWt);
+      Serial.println(oledJson());
       continue;
     }
     if (l.startsWith("test")) {
@@ -554,6 +592,7 @@ void setup() {
   tmr = timerBegin(1000000);  // 1MHz（1 つ＝1µs）
   timerAttachInterrupt(tmr, &onTimerIsr);
   attachPick();
+  tacho::begin(oled);  // 車内のタコ（コア 0 の別タスク。つないでいなくてもいい）
   bleBegin();
   enableLoopWDT();
   Serial.printf("\nSHIRATAKI 4スト %s  Bluetooth %s  モード %u（0 マップ 1 固定 2 パルス）\n", FW_VER, BLE_NAME, (unsigned)cfg.mode);
