@@ -113,7 +113,8 @@ hr{border:0;border-top:1px solid #262d36;margin:10px 0}
  <div class="msg" id="setMsg"></div>
  <hr>
  <b>負圧センサー</b>
- <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
+ <div class="row"><label>種類</label><select id="sMst"><option value="0">MPX4250AP</option><option value="1">トヨタ型（89420）</option><option value="2">スズキ型</option></select><button id="bMst">箱に入れる</button></div>
+ <div class="hint">種類を変えたら、下の「今を この kPa にする」をやり直す。エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button></div>
  <hr>
  <b>水温</b>
@@ -393,7 +394,7 @@ $('bForget').onclick=function(){if(S4)S4.forget();toast('忘れました');};
 
 // ---- 設定 ----
 function fillSet(force){if(!cfg)return;if(opened==='ovSet'&&!force)return;
- $('sMode').value=cfg.mode;$('sTrim').value=(cfg.trim||0)/10;$('sFix').value=cfg.fix/10;$('sTrig').value=cfg.trig/10;$('sDw').value=cfg.dw/1000;$('sLim').value=cfg.lim;$('sCr').value=cfg.cr;$('sEdge').value=cfg.edge;}
+ $('sMode').value=cfg.mode;$('sTrim').value=(cfg.trim||0)/10;$('sFix').value=cfg.fix/10;$('sTrig').value=cfg.trig/10;$('sDw').value=cfg.dw/1000;$('sLim').value=cfg.lim;$('sCr').value=cfg.cr;$('sEdge').value=cfg.edge;$('sMst').value=cfg.mst||0;}
 function fillInfo(){$('iVer').textContent=(S4?S4.version():'ブラウザ')+' / '+(cfg?cfg.ver:'-');
  $('iMx').textContent=live.mx!=null?live.mx+' rpm':'-';$('iSp').textContent=live.sp!=null?live.sp+' / '+live.lt+' / '+live.rj:'-';
  $('iDw').textContent=live.dw!=null?(live.dw/1000).toFixed(2)+' ms':'-';$('dirtyTxt').textContent=live.d?'まだ覚えていない変更あり':'覚えている';fillWNow();}
@@ -406,6 +407,7 @@ $('bApply').onclick=function(){
  var n=0;for(var k3 in want)if(!cfg||cfg[k3]!==want[k3]){send('CFG '+k3+' '+want[k3]);n++;}
  if(n){cfg.trim=want.trim;showTrim();dirty=true;}$('setMsg').textContent=n?'箱に入れました（'+n+' つ）':'変わった所はない';};
 $('bCal').onclick=function(){send('CAL '+$('cK').value);};
+$('bMst').onclick=function(){var v=$('sMst').value;if(send('MST '+v))toast((v==='2'?'スズキ型':v==='1'?'トヨタ型':'MPX4250AP')+'にした。大気の合わせをやり直して');};
 $('bWThr').onclick=function(){var v=parseFloat($('wThr').value);if(isNaN(v)||v<50||v>130){toast('50〜130℃ で');return;}WTHR=v;store('wthr',String(v));warn.mute=false;showNums();toast('警告は '+v+'℃ から');};
 $('bWPu').onclick=function(){var v=Math.round(parseFloat($('wPu').value));if(isNaN(v)||v<10||v>20000){toast('10〜20000Ω で');return;}if(send('WPU '+v))toast('引き上げ抵抗 '+v+'Ω');};
 $('bWCal').onclick=function(){var v=parseFloat($('wCalT').value);if(isNaN(v)){toast('温度計の温度を入れて');return;}if(send('WCAL '+v))toast(v+'℃ を覚えさせています');};

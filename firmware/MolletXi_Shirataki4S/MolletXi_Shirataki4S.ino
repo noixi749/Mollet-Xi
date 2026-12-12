@@ -1,5 +1,5 @@
 /*
-  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.2
+  Mollet Xi  SHIRATAKI 4スト（L500V の点火をマップで決める）   MolletXi_Shirataki4S  1.3
   ----------------------------------------------------------------------
   役目：デスビのピックアップを読んで、回転×負圧のマップ（12×8）の進角で火を飛ばす。
         スマホ（アプリ「SHIRATAKI 4スト」・Bluetooth）で、今どのマスを走っているかを見ながら
@@ -23,7 +23,9 @@
   配線（ESP32 DevKit 30ピン ESP32-WROOM-32。SHIRATAKI 基板は J1・D5・C4・J6（MP1584 を 5.0V）・ESP32 のヘッダだけ載せる）
     D27 (GPIO27) … ピックアップ（LM393 で波を整えた物）。LM393 の 1番 → D27、4.7kΩ で 3V3 へ
     D25 (GPIO25) … コイル。2SC1815 → 2SA1015 → ISL9V3040 のゲート（D25 が HIGH でコイルに電気が流れる）
-    D34 (GPIO34) … 負圧。MPX4250AP 1番 → 2.2kΩ → D34、D34 → 4.7kΩ → GND
+    D34 (GPIO34) … 負圧。センサーの出力 → 2.2kΩ → D34、D34 → 4.7kΩ → GND
+                   MPX4250AP（1番 出力・2番 GND・3番 5V）、トヨタ型の 3 ピン（PIM 出力・E2 GND・VC 5V）、
+                   スズキ型の 3 ピン（出力・GND・5V）のどれか。アプリの設定（MST）で選ぶ
     D35 (GPIO35) … 電池の電圧。IG 12V → 100kΩ → D35 → 22kΩ → GND（D35 と GND の間に 0.1µF）
     D32 (GPIO32) … 水温。3V3 → 100Ω（1/4W）→ 水温センサーの線、センサーの線 → 10kΩ → D32、D32 → 0.1µF → GND
                    （センサーが数kΩの物なら 100Ω の代わりに 1kΩ。アプリの「引き上げ抵抗」も合わせる）
@@ -49,7 +51,7 @@
 #include "IgnCore.h"
 #include "WaterTemp.h"
 
-#define FW_VER "1.2.0"
+#define FW_VER "1.3.0"
 #define BLE_NAME "SHIRATAKI-4S"
 #define SVC_UUID "5a1e0001-7c4b-4d2a-9e51-736869726174"
 #define CMD_UUID "5a1e0002-7c4b-4d2a-9e51-736869726174"
@@ -149,9 +151,13 @@ static void wtUpdate() {
   if (wtOk) wtC = wtemp::temp(wt, wtR);
 }
 
-static float rawKpa(float mv) {  // MPX4250AP：Vout = 5V × (0.004 × kPa − 0.04)。D34 は 0.681 倍
+// 負圧センサーの種類（設定とは別に覚える）0 MPX4250AP、1 トヨタ型（89420 の 1 気圧用）、2 スズキ型
+static uint8_t mst = 0;
+static float rawKpa(float mv) {  // D34 は 0.681 倍
   float vout = mv / (4.7f / (2.2f + 4.7f));
-  return (vout / 5000.0f + 0.04f) / 0.004f;
+  if (mst == 1) return (vout - 600.0f) / 30.0f;  // トヨタ型：Vout = 0.6V + 0.03V × kPa（20kPa 1.2V・100kPa 3.6V）
+  if (mst == 2) return vout / 39.5f;             // スズキ型：Vout = 0.0395V × kPa（大気 4.0V・負圧 80kPa で 0.84V）
+  return (vout / 5000.0f + 0.04f) / 0.004f;      // MPX4250AP：Vout = 5V × (0.004 × kPa − 0.04)
 }
 
 static void seg(const float *ax, int n, float v, int &i, float &f) {
@@ -228,6 +234,8 @@ static void loadAll() {
       if (MAPH[r][l] > 90) MAPH[r][l] = 90;
   if (cfg.mode > 2) cfg.mode = 1;
   if (cfg.trim < -100 || cfg.trim > 100) cfg.trim = 0;
+  mst = prefs.getUChar("mst", 0);
+  if (mst > 2) mst = 0;
   // 水温の校正は別に覚える（設定の形が変わっても消えないように）
   if (prefs.getBytesLength("wt") == sizeof(WtCal)) prefs.getBytes("wt", &wt, sizeof(WtCal));
   if (wt.pu < 10 || wt.pu > 20000) wt.pu = 100;
@@ -239,6 +247,7 @@ static void saveAll() {
   prefs.putBytes("map", MAPH, sizeof(MAPH));
   prefs.putBytes("cfg", &cfg, sizeof(Cfg));
   prefs.putBytes("wt", &wt, sizeof(WtCal));
+  prefs.putUChar("mst", mst);
   dirty = false;
 }
 
@@ -263,7 +272,7 @@ static String cfgJson() {
   s += ",\"trig\":" + String(cfg.trig) + ",\"dw\":" + String(cfg.dw) + ",\"lim\":" + String(cfg.lim);
   s += ",\"mode\":" + String(cfg.mode) + ",\"fix\":" + String(cfg.fix) + ",\"cr\":" + String(cfg.cr);
   s += ",\"edge\":" + String(cfg.edge) + ",\"ofs\":" + String(cfg.ofs) + ",\"trim\":" + String(cfg.trim);
-  s += ",\"wpu\":" + String(wt.pu) + ",\"wn\":" + String(wt.n);
+  s += ",\"wpu\":" + String(wt.pu) + ",\"wn\":" + String(wt.n) + ",\"mst\":" + String(mst);
   s += ",\"dirty\":" + String(dirty ? 1 : 0) + "}";
   return s;
 }
@@ -410,6 +419,12 @@ static String runCmd(String s) {
     dirty = true;
     return cfgJson();
   }
+  if (c == "MST") {  // 負圧センサーの種類 0 MPX4250AP 1 トヨタ型 2 スズキ型。変えたら大気の合わせはやり直し
+    int v = a.toInt();
+    if (v < 0 || v > 2) return "{\"t\":\"msg\",\"m\":\"0（MPX4250AP）・1（トヨタ型）・2（スズキ型）\"}";
+    if (v != mst) { mst = v; cfg.ofs = 0; dirty = true; }
+    return cfgJson();
+  }
   if (c == "WT?") return wtJson();
   if (c == "WCAL") {  // WCAL 温度（℃）… 今のセンサーの抵抗をこの温度として覚える
     if (!wtOk) return "{\"t\":\"msg\",\"m\":\"水温センサーがつながっていません\"}";
@@ -490,12 +505,14 @@ static void serialLoop() {
       Serial.println("st … 今の値 / test 3000 … 3000rpm のつもりのパルスを出す（test 0 で止める）");
       Serial.println("CFG? MAP? SET r c v ROW r v,... CFG trig 100 CFG mode 0 CFG trim 10 BAKE SAVE DEF CAL 100");
       Serial.println("WT? WCAL 80（今の抵抗を 80℃ として覚える） WCLR（校正を消す） WPU 100（引き上げ抵抗Ω）");
+      Serial.println("MST 0（負圧センサー MPX4250AP） MST 1（トヨタ型） MST 2（スズキ型）");
       continue;
     }
     if (l == "st") {
       Serial.printf("SHIRATAKI 4スト %s  回転 %u  負圧 %.1fkPa(%s)  進角 %.1f°  ドエル %uus  電池 %.2fV  モード %u  火花 %u 遅れ %u 雑音 %u%s\n",
                     FW_VER, (unsigned)rpmNow, kpaNow, mapOk ? "OK" : "なし", advNow / 10.0f, (unsigned)dwNow, mvBatt * (122.0f / 22.0f) / 1000.0f,
                     (unsigned)cfg.mode, (unsigned)ign.sparks, (unsigned)ign.lateFires, (unsigned)ign.rejects, cutNow ? "  リミッター" : "");
+      Serial.printf("負圧センサー %s（D34 %.0fmV、補正 %.1fkPa）\n", mst == 2 ? "スズキ型" : mst == 1 ? "トヨタ型" : "MPX4250AP", mvMap, cfg.ofs / 10.0f);
       if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、%.0fmV、校正 %u 点、引き上げ %uΩ）\n", wtC, wtR, mvWt, (unsigned)wt.n, (unsigned)wt.pu);
       else Serial.printf("水温 センサーなし（%.0fmV）\n", mvWt);
       continue;
