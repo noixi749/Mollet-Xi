@@ -1,17 +1,17 @@
 結果 OK（success）
-時刻 2026-12-10 23:54
-ファーム 1.0.0
-コミット 8f16d44
-アプリ 990160 バイト・全部入り 1055696 バイト
-Sketch uses 990017 bytes (50%) of program storage space. Maximum is 1966080 bytes.
+時刻 2026-12-12 22:01
+ファーム 1.1.0
+コミット a245b7c
+アプリ 1007920 バイト・全部入り 1073456 バイト
+Sketch uses 1007777 bytes (51%) of program storage space. Maximum is 1966080 bytes.
 
 --- コンパイルの記録（最後の方） ---
 /home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino: In function 'void onSpark()':
-/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino:85:3: warning: '++' expression of 'volatile'-qualified type is deprecated [-Wvolatile]
-   85 |   perIdx++;
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino:93:3: warning: '++' expression of 'volatile'-qualified type is deprecated [-Wvolatile]
+   93 |   perIdx++;
       |   ^~~~~~
-/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino:86:3: warning: '++' expression of 'volatile'-qualified type is deprecated [-Wvolatile]
-   86 |   pulses++;
+/home/runner/work/Mollet-Xi/Mollet-Xi/firmware/MolletXi_MapMon/MolletXi_MapMon.ino:94:3: warning: '++' expression of 'volatile'-qualified type is deprecated [-Wvolatile]
+   94 |   pulses++;
       |   ^~~~~~
-Sketch uses 990017 bytes (50%) of program storage space. Maximum is 1966080 bytes.
-Global variables use 49560 bytes (15%) of dynamic memory, leaving 278120 bytes for local variables. Maximum is 327680 bytes.
+Sketch uses 1007777 bytes (51%) of program storage space. Maximum is 1966080 bytes.
+Global variables use 49616 bytes (15%) of dynamic memory, leaving 278064 bytes for local variables. Maximum is 327680 bytes.

@@ -1,16 +1,16 @@
 {
-  "version": "1.0.0",
-  "time": "2026-12-10 23:54",
-  "commit": "8f16d44",
+  "version": "1.1.0",
+  "time": "2026-12-12 22:01",
+  "commit": "a245b7c",
   "core": "3.3.13",
   "files": {
     "MolletXi_MapMon.merged.bin": {
-      "size": 1055696,
-      "md5": "ab61837dab376519cc1d4ac9c70cceb5"
+      "size": 1073456,
+      "md5": "21dcbda3daadef8ace770c8576046197"
     },
     "MolletXi_MapMon.bin": {
-      "size": 990160,
-      "md5": "096c23b67bef992d38d52dc80b855ff9"
+      "size": 1007920,
+      "md5": "dceeff43cf59786725c282e220d2a475"
     },
     "bootloader.bin": {
       "size": 25344,
