@@ -16,7 +16,7 @@ button.on{background:#2b4a7a;border-color:#4b78bd}
 button.demo{background:#5a3d0a;border-color:#c98a1b}
 #tachoW{flex:1;position:relative;min-height:0}
 #tacho{position:absolute;left:0;top:0;width:100%;height:100%}
-#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .tile{background:#141a21;border:1px solid #232b35;border-radius:10px;padding:5px 8px 6px;min-width:0}
 .lb{font-size:11.5px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v{font-size:clamp(18px,min(5.8vh,3.3vw),38px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -48,7 +48,6 @@ a{color:#8cc4ff}
   <div id="tachoW"><canvas id="tacho"></canvas></div>
   <div id="tiles">
    <div class="tile"><div class="lb" id="lk">負圧</div><div class="v" id="vk">--<span class="u">kPa</span></div></div>
-   <div class="tile"><div class="lb" id="lw">水温</div><div class="v" id="vw">--<span class="u">℃</span></div></div>
    <div class="tile"><div class="lb">進角（仮）</div><div class="v" id="va">--<span class="u">°</span></div></div>
    <div class="tile"><div class="lb">最大回転 rpm</div><div class="v" id="vm">--</div></div>
   </div>
@@ -64,8 +63,6 @@ a{color:#8cc4ff}
   <tr><td>負圧センサー</td><td id="iS">-</td></tr>
   <tr><td>D34 の電圧</td><td id="iMv">-</td></tr>
   <tr><td>大気で合わせた分</td><td id="iO">-</td></tr>
-  <tr><td>水温センサーの抵抗</td><td id="iWr">-</td></tr>
-  <tr><td>水温の校正</td><td id="iWn">-</td></tr>
   <tr><td>数えた火花</td><td id="iN">-</td></tr>
   <tr><td>滞在の合計</td><td id="iT">-</td></tr>
  </table>
@@ -75,25 +72,6 @@ a{color:#8cc4ff}
  <b class="sec">大気で合わせる</b>
  <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button><button id="bCalR">合わせた分を消す</button></div>
- <b class="sec">水温の所に出す物</b>
- <div class="hint">水温センサーが分からない間は「電圧」にして、バッテリーの電圧を出せる（ファーム 1.2 から）。</div>
- <div class="row"><button id="wm0">水温</button><button id="wm1">電圧（バッテリー）</button></div>
- <div class="hint">電圧にする時の基板：<b>R5（100Ω）は付けない</b>（付けたまま 12V をつなぐと ESP32 が壊れる）。R6（10kΩ）はそのまま。2.2kΩ を C1 の 2 本の足に、裏で重ねてはんだ付けする（D32 と GND の間）。⑧ の線は IG 12V（⑨ と同じ所）へ。</div>
- <div class="hint">テスターで測った電圧に合わせる：今 <span class="now" id="vNow">--</span></div>
- <div class="row"><input id="vV" type="number" value="12.6" step="0.01">V<button id="bVc">今を この電圧にする</button><button id="bVr">合わせた分を消す</button></div>
- <b class="sec">水温を合わせる</b>
- <div class="hint">しなくても目安の数字は出る。合わせるなら、下のどれかの時に押す。1 回押すと 1 点。朝イチとサーモの 2 点がそろうと、よく合う。</div>
- <div class="hint">今：<span class="now" id="wNow">--</span>（センサー <span class="now" id="wRo">--</span>）・校正 <span class="now" id="wNn">-</span></div>
- <div class="sub">① 朝イチ（一晩置いて、エンジンをかける前にキー ON）</div>
- <div class="row">その日の気温<input id="wA" type="number" value="10" step="1">℃<button id="bWa">今を 気温にする</button></div>
- <div class="sub">② サーモが開いた時（暖まっていく途中で、ラジエーターの上のホースが急に熱くなった時。ダイハツの軽はだいたい 84℃）</div>
- <div class="row"><input id="wT" type="number" value="84" step="1">℃<button id="bWt">今を この温度にする</button></div>
- <div class="sub">③ 温度計で測った時（非接触温度計でサーモスタットの所の金属・お湯に入れた時）</div>
- <div class="row"><input id="cW" type="number" value="80" step="1">℃<button id="bWcal">今を この温度にする</button></div>
- <div class="row"><button id="bWclr">校正を消す（目安に戻す）</button></div>
- <b class="sec">水温の色</b>
- <div class="hint">この温度から数字の色が変わる。アイドリングでファンが回る前に黄色になるなら、少し上げる。</div>
- <div class="row">黄<input id="wY" type="number" value="95" step="1">℃ 赤<input id="wRd" type="number" value="100" step="1">℃<button id="bWs">決める</button></div>
  <b class="sec">滞在を消す</b>
  <div class="hint">どのマスに何秒いたかと、最大回転を 0 にする。2 回押すと消える。</div>
  <div class="row"><button id="bHr">滞在を消す</button></div>
@@ -112,8 +90,7 @@ a{color:#8cc4ff}
 <script>
 (function(){
 'use strict';
-var YEL=6000, RED=6900, TMAX=8000, WYEL=95, WRED=100;
-try{var _y=parseFloat(localStorage.getItem('mm-wy')),_r=parseFloat(localStorage.getItem('mm-wr'));if(_y>0&&_r>_y){WYEL=_y;WRED=_r;}}catch(e){}
+var YEL=6000, RED=6900, TMAX=8000;
 var RA=[600,800,1000,1500,2000,2500,3000,3500,4000,5000,6000,7500];
 var KA=[25,35,45,55,65,75,85,100];
 var M=null, H=null, HT=0, mode=0; // 0=進角 1=滞在
@@ -228,13 +205,6 @@ function show(){
  var ok=cur.ok;
  if(ok&&cur.s){$('vk').innerHTML=Math.round(cur.k)+'<span class="u">kPa</span>';$('lk').textContent='負圧';}
  else{$('vk').innerHTML='--<span class="u">kPa</span>';$('lk').textContent=ok?'負圧センサーなし':'負圧';}
- var w=$('vw');
- if(ok&&info.wm===1&&cur.bv!=null){var bv=cur.bv;w.innerHTML=bv.toFixed(1)+'<span class="u">V</span>';
-  w.style.color=bv>=15.2||bv<11.5?'#ff5a4e':bv<12.0?'#f0c828':'';$('lw').textContent=bv<6?'電圧（来ていない）':'電圧';}
- else if(ok&&info.wm===1){w.innerHTML='--<span class="u">V</span>';w.style.color='';$('lw').textContent='電圧';}
- else if(ok&&cur.w!=null){w.innerHTML=Math.round(cur.w)+'<span class="u">℃</span>';w.style.color=cur.w>=WRED?'#ff5a4e':cur.w>=WYEL?'#f0c828':cur.w<60?'#7fb8ff':'';
-  $('lw').textContent=cur.w<60?'水温（冷）':'水温';}
- else{w.innerHTML='--<span class="u">℃</span>';w.style.color='';$('lw').textContent=ok?(info.wo===undefined?'水温（ファーム 1.1 から）':'水温センサーなし'):'水温';}
  var a=ok&&cur.r>0?adv(cur.r,cur.s?cur.k:100):null;
  $('va').innerHTML=(a===null?'--':a.toFixed(1))+'<span class="u">°</span>';
  $('vm').textContent=(info.mr!=null?String(info.mr):'--');
@@ -263,7 +233,7 @@ function post(u){if(MM)return nreq('POST',u,3000);return fetch(u,{method:'POST',
 
 function poll(){var t0=Date.now();
  get('/d').then(function(d){lastOk=Date.now();if(demo)return;
-  cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.w=(d.wo?d.w/10:null);cur.bv=(d.bv!=null?d.bv/100:null);cur.ok=true;for(var q in d)info[q]=d[q];
+  cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.ok=true;for(var q in d)info[q]=d[q];
   if(cur.r>0&&M){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.s?cur.k:100))]);if(trail.length>30)trail.shift();}else trail=[];
   if(!cur.s)cur.k=100;show();dirty=true;status();
   if(!realM)loadMap();
@@ -273,9 +243,9 @@ function loadHist(){if(demo)return;get('/h',3000).then(function(h){if(demo)retur
 setInterval(loadHist,2000);
 
 // ---- デモ：箱が無くても走っているつもりで動く ----
-// 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す。水温は暖まっていく
+// 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す
 function demoStart(){
- dm={t:0,last:Date.now(),r:0,k:100,w:42,ph:0,pt:0,gear:1,mr:0,H:[],HT:0};
+ dm={t:0,last:Date.now(),r:0,k:100,ph:0,pt:0,gear:1,mr:0,H:[],HT:0};
  for(var i=0;i<12;i++){dm.H.push([0,0,0,0,0,0,0,0]);}
  if(!M)M=realM||defMap();
  H=dm.H;HT=0;trail=[];disp.x=-1;
@@ -298,10 +268,8 @@ function demoStep(){
  else if(n==='part'){tr=Math.min(4200,dm.r+600*dt);tk=72+5*wob(t,1.3,3.1);}
  if(n==='wot'||n==='lift'||n==='decel'||n==='part')dm.r=tr;else dm.r+=(tr-dm.r)*Math.min(1,dt*3);
  dm.k+=(tk-dm.k)*Math.min(1,dt*6);
- // 水温：エンジンが回っていれば暖まる。88℃あたりでサーモスタットが開いて止まる
- var tw=dm.r>0?89+1.5*wob(t,0.2,0.53):dm.w;dm.w+=(tw-dm.w)*dt*(dm.r>0?0.03:0.002)*(dm.r>3500?1.6:1);
  if(dm.r>dm.mr)dm.mr=Math.round(dm.r);
- cur.r=dm.r<50?0:dm.r;cur.k=dm.k;cur.s=1;cur.w=dm.w;cur.ok=true;info.mr=dm.mr;
+ cur.r=dm.r<50?0:dm.r;cur.k=dm.k;cur.s=1;cur.ok=true;info.mr=dm.mr;
  if(cur.r>0){var ri=near(RA,cur.r),ki=near(KA,cur.k);dm.H[ri][ki]+=dt;dm.HT+=dt;HT=dm.HT;
   if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10)){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.k))]);if(trail.length>30)trail.shift();}}
  else trail=[];
@@ -323,12 +291,7 @@ var MSTN=['MPX4250AP','トヨタ型','スズキ 18590-82C00'];
 function fillInfo(){$('iA').textContent=MM?MM.version():'ブラウザ';$('iV').textContent=demo?'デモ中':(info.v||'-');$('iM').textContent=(info.mr!=null?info.mr+' rpm':'-');
  $('iS').textContent=(cur.s?'つながっている':'なし（D34 が 0V 近く）')+(info.mst!=null?'・'+MSTN[info.mst]:'');$('iMv').textContent=(info.mv!=null?info.mv+' mV':'-');
  $('iO').textContent=(info.ofs!=null?(info.ofs>0?'+':'')+info.ofs+' kPa':'-');$('iN').textContent=(info.n!=null?info.n:'-');
- $('iWr').textContent=info.wo?(info.wr+' Ω'):(info.wo===0?'なし（線が切れている）':'-');
- $('iWn').textContent=info.wn!=null?(info.wn?info.wn+' 点':'まだ（目安の曲線）'):'-';
- $('wNow').textContent=cur.ok&&cur.w!=null?(cur.w.toFixed(1)+' ℃'):'--';$('wRo').textContent=$('iWr').textContent;$('wNn').textContent=$('iWn').textContent;
  $('iT').textContent=Math.round(HT/60)+' 分';
- $('wm0').className=info.wm===0?'on':'';$('wm1').className=info.wm===1?'on':'';
- $('vNow').textContent=cur.ok&&info.wm===1&&cur.bv!=null?(cur.bv.toFixed(2)+' V'+(info.vk&&info.vk!==1000?'（合わせた分 ×'+(info.vk/1000).toFixed(3)+'）':'')):'--';
  for(var i=0;i<3;i++)$('m'+i).className=(info.mst===i)?'on':'';
  autoFill();}
 // ---- 専用スマホ（アプリの時だけ） ----
@@ -354,31 +317,12 @@ var fwBusy=false;
 $('bFw').onclick=function(){if(!MM){location.href='/update';return;}if(fwBusy)return;$('msg').textContent='MolletXi_MapMon.bin を選んでください';MM.pickFirmware();};
 window.__mmFw=function(stage,pct,m){$('msg').textContent=m;fwBusy=(stage==='send');};
 function ng(){$('msg').textContent=demo?'デモ中は使えません（デモを止めてから）':'つながっていません';}
-function need11(){if(info.wo===undefined&&info.v){$('msg').textContent='ファームを 1.1 にすると使えます';return true;}return false;}
+function need11(){if(info.mst===undefined&&info.v){$('msg').textContent='ファームを 1.1 にすると使えます';return true;}return false;}
 [0,1,2].forEach(function(i){$('m'+i).onclick=function(){if(demo)return ng();if(need11())return;
  post('/mst?t='+i).then(function(j){if(j.ok){info.mst=j.mst;info.ofs=0;$('msg').textContent=MSTN[i]+' にしました。大気で合わせ直してください';fillInfo();}else $('msg').textContent=j.e;}).catch(ng);};});
 $('bCal').onclick=function(){if(demo)return ng();post('/cal?k='+encodeURIComponent($('cK').value)).then(function(j){
  $('msg').textContent=j.ok?('合わせました（'+(j.ofs>0?'+':'')+j.ofs+' kPa）'):j.e;if(j.ok)info.ofs=j.ofs;}).catch(ng);};
 $('bCalR').onclick=function(){if(demo)return ng();post('/calr').then(function(){info.ofs=0;$('msg').textContent='合わせた分を消しました';}).catch(ng);};
-function wcal(id){if(demo)return ng();if(need11())return;var v=parseFloat($(id).value);
- if(!(v>-20&&v<130)){$('msg').textContent='温度は −20〜130℃ で入れてください';return;}
- post('/wcal?t='+encodeURIComponent(v)).then(function(j){
- $('msg').textContent=j.ok?('今を '+v+'℃ として覚えました（校正 '+j.wn+' 点）'):j.e;if(j.ok)info.wn=j.wn;}).catch(ng);}
-function need12(){if(info.wm===undefined&&info.v){$('msg').textContent='ファームを 1.2 にすると使えます';return true;}return false;}
-[0,1].forEach(function(i){$('wm'+i).onclick=function(){if(demo)return ng();if(need12())return;
- post('/wm?m='+i).then(function(j){if(j.ok){info.wm=j.wm;fillInfo();show();$('msg').textContent=i?'水温の所に電圧を出します':'水温の所に水温を出します';}else $('msg').textContent=j.e;}).catch(ng);};});
-$('bVc').onclick=function(){if(demo)return ng();if(need12())return;var v=parseFloat($('vV').value);
- if(!(v>=6&&v<=18)){$('msg').textContent='電圧は 6〜18V で入れてください';return;}
- post('/vcal?v='+encodeURIComponent(v)).then(function(j){$('msg').textContent=j.ok?('今を '+v+'V に合わせました'):j.e;if(j.ok)info.vk=j.vk;}).catch(ng);};
-$('bVr').onclick=function(){if(demo)return ng();if(need12())return;post('/vcal?v=0').then(function(){info.vk=1000;$('msg').textContent='電圧の合わせた分を消しました';}).catch(ng);};
-$('bWa').onclick=function(){wcal('wA');};
-$('bWt').onclick=function(){wcal('wT');};
-$('bWcal').onclick=function(){wcal('cW');};
-$('wY').value=WYEL;$('wRd').value=WRED;
-$('bWs').onclick=function(){var y=parseFloat($('wY').value),r=parseFloat($('wRd').value);
- if(!(y>40&&y<130&&r>y&&r<=135)){$('msg').textContent='黄は 40〜130℃、赤は黄より上にしてください';return;}
- WYEL=y;WRED=r;try{localStorage.setItem('mm-wy',y);localStorage.setItem('mm-wr',r);}catch(e){}show();$('msg').textContent='水温の色を 黄 '+y+'℃・赤 '+r+'℃ にしました';};
-$('bWclr').onclick=function(){if(demo)return ng();if(need11())return;post('/wclr').then(function(){info.wn=0;$('msg').textContent='水温の校正を消しました（目安の曲線に戻る）';}).catch(ng);};
 var hrArm=0;
 $('bHr').onclick=function(){if(demo){dm.H.forEach(function(r){for(var i=0;i<8;i++)r[i]=0;});dm.HT=0;HT=0;dm.mr=0;$('msg').textContent='デモの滞在を消しました';dirty=true;return;}
  if(Date.now()-hrArm>3000){hrArm=Date.now();$('msg').textContent='もう一度押すと消えます';return;}

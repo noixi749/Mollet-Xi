@@ -5,14 +5,13 @@
         回転（コイルの −）と負圧を読んで、SHIRATAKI 4スト版の
         回転×負圧のマップ（12×8・仮の値）の上で、今どこを走っているかをスマホに出す。
         どのマスに何秒いたか（滞在）も数えて、マップを詰める時の参考にする。
-        純正の水温センサーも読んで、水温を出す（1.1 から）。
+        （水温は 1.2.1 でやめた。D32 は使わない）
 
     ・スマホ：アプリ MapMiru か、Wi-Fi「MapMiru-L500V」（パスワード molletxi）につないで、
               ブラウザで http://192.168.4.1 。アプリは要らない
     ・回転：コイルの − が切れた瞬間（火花）を数える。3気筒 4スト＝1 回転 1.5 発
     ・負圧：5V のセンサー。2.2kΩ と 4.7kΩ で 0.68 倍にして D34 へ。
             種類（MPX4250AP・トヨタ型・スズキ 18590-82C00）はアプリの設定で選ぶ（1.1 から。初めはスズキ）
-    ・水温：純正の水温センサー（メーター用）。抵抗から温度を出す。お湯で校正できる（1.1 から）
     ・マップの書きかえはしない（見るだけ）。点火は純正のまま
     ・滞在は 1 分ごとと、エンジンが止まった時に覚える（キーを切っても消えない）
     ・ファームの更新は、ページの「設定」→「ファームを更新」で .bin を選ぶ
@@ -25,8 +24,6 @@
     D34 (GPIO34) … 負圧。センサーの出力 → 2.2kΩ → D34、D34 → 4.7kΩ → GND
                    センサーの GND → GND、5V → 5V（MP1584 の出口）
                    スズキ 18590-82C00：大気で出力が約 2.6V（ピンの並びは本体の刻印か、テスターで確かめる）
-    D32 (GPIO32) … 水温。3V3 → 100Ω → 水温センサーの線、センサーの線 → 10kΩ → D32、D32 → 0.1µF → GND
-                   （センサーはエンジンでアース。メーターにつないでいた線は外して、箱だけにつなぐ）
     D2  (GPIO2)  … 基板の青い LED（回転が来ている間は点灯、来ていない時はゆっくり点滅）
 
   ライブラリ：いらない（WiFi・WebServer・Preferences・Update は最初から入っている）
@@ -38,15 +35,13 @@
 #include <Preferences.h>
 #include <Update.h>
 #include "page.h"
-#include "WaterTemp.h"
 
-#define FW_VER "1.2.0"
+#define FW_VER "1.2.1"
 #define AP_SSID "MapMiru-L500V"
 #define AP_PASS "molletxi"
 
 static const int PIN_RPM = 27;
 static const int PIN_MAP = 34;
-static const int PIN_WT = 32;
 static const int PIN_LED = 2;
 
 // 3気筒 4スト：クランク 1 回転で 1.5 発 → rpm = 60e6 / (周期us × 1.5) = 40e6 / 周期us
@@ -134,23 +129,6 @@ static float rawKpa(float mv) {
 }
 static float kpaNow() { return rawKpa(mvF) + kpaOfs; }
 
-// ---- 水温 ----
-static WtCal wt;
-static float mvWt = 3300, rawWt = 4095;
-static bool wtOk = false;
-static float wtR = -1, wtC = 0;
-// 水温の所を「電圧」にもできる（wm=1）。基板は R5（100Ω）を付けず、D32〜GND に 2.2kΩ、⑧ を IG 12V へ
-// ⑧ → R6 10kΩ → D32 → 2.2kΩ → GND。15V で D32 が約 2.7V
-static uint8_t wm = 1;            // 0 水温 1 電圧
-static float vk = 1.0f;           // 電圧の校正（テスターに合わせる）
-static const float VDIV = (10.0f + 2.2f) / 2.2f;
-static float battV() { return mvWt / 1000.0f * VDIV * vk; }
-static void wtUpdate() {
-  wtR = rawWt > 4060 ? -1.0f : wtemp::ohms(mvWt, wt.pu);  // 振り切れ＝線が切れている
-  wtOk = wtR > 0;
-  if (wtOk) wtC = wtemp::temp(wt, wtR);
-}
-
 // ---- 滞在（どのマスに何秒いたか） ----
 static float hist[12][8];
 static float histTotal = 0;
@@ -188,13 +166,6 @@ static void hData() {
   s += ",\"mr\":"; s += String(rpmMax);
   s += ",\"n\":"; s += String(pulses);
   s += ",\"up\":"; s += String(millis() / 1000);
-  s += ",\"wo\":"; s += wtOk ? "1" : "0";
-  s += ",\"w\":"; s += String(wtOk ? (int)lroundf(wtC * 10) : 0);
-  s += ",\"wr\":"; s += String(wtOk ? (int)lroundf(wtR) : 0);
-  s += ",\"wn\":"; s += String(wt.n);
-  s += ",\"wm\":"; s += String(wm);
-  s += ",\"bv\":"; s += String((int)lroundf(battV() * 100));
-  s += ",\"vk\":"; s += String((int)lroundf(vk * 1000));
   s += ",\"mst\":"; s += String(mst);
   s += "}";
   sendJson(s);
@@ -262,44 +233,6 @@ static void hMst() {
   sendJson(String("{\"ok\":1,\"mst\":") + mst + "}");
 }
 
-// 水温の校正：?t=80 … 今のセンサーの抵抗をこの温度として覚える（お湯と温度計で）
-static void hWcal() {
-  if (wm == 1) { sendJson("{\"ok\":0,\"e\":\"今は水温の所に電圧を出す設定です\"}"); return; }
-  if (!wtOk) { sendJson("{\"ok\":0,\"e\":\"水温センサーがつながっていません\"}"); return; }
-  if (!server.hasArg("t")) { sendJson("{\"ok\":0,\"e\":\"温度を入れてください\"}"); return; }
-  float tc = server.arg("t").toFloat();
-  if (tc < -20 || tc > 130) { sendJson("{\"ok\":0,\"e\":\"温度は −20〜130℃ で\"}"); return; }
-  int e = wtemp::add(wt, wtR, (int16_t)lroundf(tc * 10));
-  if (e == 1) { sendJson("{\"ok\":0,\"e\":\"前の点と抵抗がほとんど同じ。お湯の温度を変えてから\"}"); return; }
-  if (e == 2) { sendJson("{\"ok\":0,\"e\":\"温度と抵抗の並びがおかしい。測り直してください\"}"); return; }
-  prefs.putBytes("wt", &wt, sizeof(WtCal));
-  wtUpdate();
-  sendJson(String("{\"ok\":1,\"wn\":") + wt.n + "}");
-}
-// 水温の所に出す物：?m=0 水温、?m=1 電圧
-static void hWm() {
-  int v = server.hasArg("m") ? server.arg("m").toInt() : -1;
-  if (v < 0 || v > 1) { sendJson("{\"ok\":0,\"e\":\"0 か 1\"}"); return; }
-  wm = v; prefs.putUChar("wm", wm);
-  sendJson(String("{\"ok\":1,\"wm\":") + wm + "}");
-}
-// 電圧の校正：?v=12.60 … テスターで測った電圧に合わせる。?v=0 で元に戻す
-static void hVcal() {
-  float v = server.hasArg("v") ? server.arg("v").toFloat() : -1;
-  if (v == 0) { vk = 1.0f; prefs.putFloat("vk", vk); sendJson("{\"ok\":1,\"vk\":1000}"); return; }
-  if (v < 6 || v > 18) { sendJson("{\"ok\":0,\"e\":\"電圧は 6〜18V で\"}"); return; }
-  float raw = mvWt / 1000.0f * VDIV;
-  if (raw < 3.0f) { sendJson("{\"ok\":0,\"e\":\"電圧が来ていません（⑧ の線と 2.2kΩ を確かめて）\"}"); return; }
-  float k = v / raw;
-  if (k < 0.8f || k > 1.25f) { sendJson("{\"ok\":0,\"e\":\"ずれが大きすぎる。基板の抵抗を確かめて\"}"); return; }
-  vk = k; prefs.putFloat("vk", vk);
-  sendJson(String("{\"ok\":1,\"vk\":") + (int)lroundf(vk * 1000) + "}");
-}
-static void hWclr() {
-  wt.n = 0; prefs.putBytes("wt", &wt, sizeof(WtCal)); wtUpdate();
-  sendJson("{\"ok\":1,\"wn\":0}");
-}
-
 static const char UPD_PAGE[] = R"HTML(<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ファームを更新</title><style>body{font-family:sans-serif;background:#111;color:#eee;padding:16px}button,input{font-size:18px;margin:8px 0}a{color:#8cf}</style></head><body>
 <h2>マップ見る君のファームを更新</h2>
@@ -316,10 +249,6 @@ static void setupWeb() {
   server.on("/cal", HTTP_POST, hCal);
   server.on("/calr", HTTP_POST, hCalReset);
   server.on("/mst", HTTP_POST, hMst);
-  server.on("/wcal", HTTP_POST, hWcal);
-  server.on("/wclr", HTTP_POST, hWclr);
-  server.on("/wm", HTTP_POST, hWm);
-  server.on("/vcal", HTTP_POST, hVcal);
   server.on("/update", HTTP_GET, []() { server.send(200, "text/html; charset=utf-8", UPD_PAGE); });
   server.on("/update", HTTP_POST,
     []() {
@@ -359,9 +288,6 @@ static void serialCmd() {
     if (line == "st" || line == "?") {
       Serial.printf("マップ見る君 %s  回転 %d rpm  負圧 %.1f kPa  D34 %d mV  センサー %s（%s）  パルス %u  補正 %.1f\n",
         FW_VER, (int)rpmNow, kpaNow(), (int)mvF, mapOk ? "OK" : "なし", mstName(), (unsigned)pulses, kpaOfs);
-      if (wm == 1) Serial.printf("電圧 %.2fV（D32 %.0fmV、校正 %.3f）\n", battV(), mvWt, vk);
-      else if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、D32 %.0fmV、校正 %u 点）\n", wtC, wtR, mvWt, (unsigned)wt.n);
-      else Serial.printf("水温 センサーなし（D32 %.0fmV）\n", mvWt);
     } else if (line.length()) {
       Serial.println("st と打つと今の値が出ます");
     }
@@ -374,9 +300,7 @@ void setup() {
   pinMode(PIN_LED, OUTPUT);
   pinMode(PIN_RPM, INPUT);          // 4.7kΩ で 3V3 へ引き上げてある
   pinMode(PIN_MAP, INPUT);
-  pinMode(PIN_WT, INPUT);
   analogSetPinAttenuation(PIN_MAP, ADC_11db);
-  analogSetPinAttenuation(PIN_WT, ADC_11db);
   buildMap();
   for (int r = 0; r < 12; r++) RAXF[r] = RAX[r];
   for (int l = 0; l < 8; l++) KAXF[l] = KAX[l];
@@ -385,22 +309,11 @@ void setup() {
   kpaOfs = prefs.getFloat("ofs", 0);
   mst = prefs.getUChar("mst", 2);
   if (mst > 2) mst = 2;
-  if (prefs.getBytesLength("wt") == sizeof(WtCal)) prefs.getBytes("wt", &wt, sizeof(WtCal));
-  if (wt.pu < 10 || wt.pu > 20000) wt.pu = 100;
-  wm = prefs.getUChar("wm", 1) ? 1 : 0;
-  vk = prefs.getFloat("vk", 1.0f);
-  if (!(vk > 0.8f && vk < 1.25f)) vk = 1.0f;
-  if (wt.n > wtemp::MAXP) wt.n = 0;
-  for (int i = 0; i < wt.n; i++)
-    if (!(wt.r[i] > 0.5f && wt.r[i] < 1e6f) || wt.t[i] < -400 || wt.t[i] > 1500) { wt.n = 0; break; }
   if (prefs.getBytesLength("h") == sizeof(hist)) prefs.getBytes("h", hist, sizeof(hist));
   else memset(hist, 0, sizeof(hist));
   histTotal = prefs.getFloat("ht", 0);
 
   mvF = analogReadMilliVolts(PIN_MAP);
-  rawWt = analogRead(PIN_WT);
-  mvWt = analogReadMilliVolts(PIN_WT);
-  wtUpdate();
   attachInterrupt(digitalPinToInterrupt(PIN_RPM), onSpark, RISING);   // 火花＝PC817 が切れる＝LOW→HIGH
 
   WiFi.mode(WIFI_AP);
@@ -412,7 +325,7 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t tAdc = 0, tCalc = 0, tHist = 0, tSave = 0, tLed = 0, tWt = 0;
+  static uint32_t tAdc = 0, tCalc = 0, tHist = 0, tSave = 0, tLed = 0;
   uint32_t now = millis();
 
   if (now - tAdc >= 4) {            // 負圧：4ms ごと、なめらかに（約 25ms）
@@ -421,14 +334,6 @@ void loop() {
     mvF += (mv - mvF) * 0.15f;
     // センサーが無い時は 4.7kΩ で 0V になる。大気で MPX4250AP 約 1.2V・スズキ 約 1.8V・トヨタ型 約 2.5V（D34）
     mapOk = mvF > 60.0f && mvF < 3200.0f;
-  }
-  if (now - tWt >= 50) {            // 水温（ゆっくりでいい）
-    tWt = now;
-    float raw = analogRead(PIN_WT);
-    float mv = analogReadMilliVolts(PIN_WT);
-    rawWt += (raw - rawWt) * 0.15f;
-    mvWt += (mv - mvWt) * 0.15f;
-    wtUpdate();
   }
   if (now - tCalc >= 20) { tCalc = now; calcRpm(); }
 
