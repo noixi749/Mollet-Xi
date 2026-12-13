@@ -48,7 +48,7 @@ a{color:#8cc4ff}
   <div id="tachoW"><canvas id="tacho"></canvas></div>
   <div id="tiles">
    <div class="tile"><div class="lb" id="lk">負圧</div><div class="v" id="vk">--<span class="u">kPa</span></div></div>
-   <div class="tile"><div class="lb">進角（仮）</div><div class="v" id="va">--<span class="u">°</span></div></div>
+   <div class="tile"><div class="lb" id="la">進角（仮）</div><div class="v" id="va">--<span class="u">°</span></div></div>
    <div class="tile"><div class="lb">最大回転 rpm</div><div class="v" id="vm">--</div></div>
   </div>
  </div>
@@ -72,6 +72,11 @@ a{color:#8cc4ff}
  <b class="sec">大気で合わせる</b>
  <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button><button id="bCalR">合わせた分を消す</button></div>
+ <b class="sec">マップ</b>
+ <div class="hint">今のマップ：<span class="now" id="mSrc">-</span>。点火マップ吸い取りくんで純正を測ったら、「コピー」したのをここに貼ると、純正のマップを出せる（ファーム 1.3 から）。</div>
+ <div class="row"><button id="bMs">吸い取ったマップを入れる</button><button id="bMd">仮のマップに戻す</button></div>
+ <div id="msW" style="display:none"><textarea id="msT" style="width:100%;box-sizing:border-box;height:80px;font-size:13px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px" placeholder="吸い取りくんの「コピー」を長押しで貼る"></textarea>
+ <div class="row"><button id="bMsOk">入れる</button><button id="bMsNo">やめる</button></div></div>
  <b class="sec">滞在を消す</b>
  <div class="hint">どのマスに何秒いたかと、最大回転を 0 にする。2 回押すと消える。</div>
  <div class="row"><button id="bHr">滞在を消す</button></div>
@@ -238,7 +243,8 @@ function poll(){var t0=Date.now();
   if(!cur.s)cur.k=100;show();dirty=true;status();
   if(!realM)loadMap();
  }).catch(function(){}).then(function(){setTimeout(poll,Math.max(10,100-(Date.now()-t0)));});}
-function loadMap(){get('/m',3000).then(function(m){realM=m.m;RA=m.ra;KA=m.ka;if(!demo)M=m.m;info.v=m.v;info.ofs=m.ofs;dirty=true;}).catch(function(){});}
+function loadMap(){get('/m',3000).then(function(m){realM=m.m;RA=m.ra;KA=m.ka;if(!demo)M=m.m;info.v=m.v;info.ofs=m.ofs;info.src=m.src;dirty=true;srcLb();}).catch(function(){});}
+function srcLb(){var j=info.src===1&&!demo;$('la').textContent=j?'進角（純正）':'進角（仮）';$('mSrc').textContent=info.src===1?'吸い取った純正':(info.src===0?'仮のマップ':'仮のマップ（ファーム 1.3 で入れかえられる）');}
 function loadHist(){if(demo)return;get('/h',3000).then(function(h){if(demo)return;H=h.h;HT=h.t;if(mode===1)dirty=true;}).catch(function(){});}
 setInterval(loadHist,2000);
 
@@ -276,7 +282,7 @@ function demoStep(){
  if(mode===1)dirty=true;
  if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10)){show();dirty=true;}
 }
-function setDemo(on){demo=on;var b=$('bDemo');b.className=on?'demo':'';b.textContent=on?'デモ中':'デモ';
+function setDemo(on){demo=on;setTimeout(srcLb,0);var b=$('bDemo');b.className=on?'demo':'';b.textContent=on?'デモ中':'デモ';
  if(on){demoStart();}else{dm=null;cur.ok=false;M=realM;H=null;HT=0;trail=[];disp.x=-1;info.mr=undefined;loadHist();if(!realM)loadMap();}
  show();status();dirty=true;}
 
@@ -323,6 +329,18 @@ function need11(){if(info.mst===undefined&&info.v){$('msg').textContent='ファ�
 $('bCal').onclick=function(){if(demo)return ng();post('/cal?k='+encodeURIComponent($('cK').value)).then(function(j){
  $('msg').textContent=j.ok?('合わせました（'+(j.ofs>0?'+':'')+j.ofs+' kPa）'):j.e;if(j.ok)info.ofs=j.ofs;}).catch(ng);};
 $('bCalR').onclick=function(){if(demo)return ng();post('/calr').then(function(){info.ofs=0;$('msg').textContent='合わせた分を消しました';}).catch(ng);};
+function need13(){if(info.src===undefined&&info.v){$('msg').textContent='ファームを 1.3 にすると使えます';return true;}return false;}
+$('bMs').onclick=function(){if(demo)return ng();if(need13())return;$('msW').style.display='';$('msT').value='';$('msT').focus();};
+$('bMsNo').onclick=function(){$('msW').style.display='none';};
+$('bMsOk').onclick=function(){var t=$('msT').value,a=t.indexOf('{'),z=t.lastIndexOf('}'),o;
+ try{o=JSON.parse(t.slice(a,z+1));if(o.t!=='suitori'||!o.m||!o.ra||!o.ka||o.m.length!==o.ra.length||o.m[0].length!==o.ka.length)throw 0;}
+ catch(e){$('msg').textContent='吸い取りくんの文字じゃないみたい';return;}
+ function at(r,k){var A=seg(o.ra,r),B=seg(o.ka,k),i=A[0],fr=A[1],j=B[0],fl=B[1],m=o.m;
+  var x=m[i][j]*(1-fl)+m[i][j+1]*fl,y=m[i+1][j]*(1-fl)+m[i+1][j+1]*fl;return x*(1-fr)+y*fr;}
+ var h=[];for(var r=0;r<RA.length;r++)for(var l=0;l<KA.length;l++)h.push(Math.max(0,Math.min(90,Math.round(at(RA[r],KA[l])*2))));
+ post('/mset?d='+h.join(',')).then(function(j){if(j.ok){$('msW').style.display='none';$('msg').textContent='純正のマップにしました'+(o.date?'（'+o.date.replace('T',' ')+' に測った分）':'');loadMap();}else $('msg').textContent=j.e;}).catch(ng);};
+var mdArm=0;$('bMd').onclick=function(){if(demo)return ng();if(need13())return;if(Date.now()-mdArm>3000){mdArm=Date.now();$('msg').textContent='もう一度押すと仮のマップに戻す';return;}
+ post('/mdef').then(function(){$('msg').textContent='仮のマップに戻しました';loadMap();}).catch(ng);};
 var hrArm=0;
 $('bHr').onclick=function(){if(demo){dm.H.forEach(function(r){for(var i=0;i<8;i++)r[i]=0;});dm.HT=0;HT=0;dm.mr=0;$('msg').textContent='デモの滞在を消しました';dirty=true;return;}
  if(Date.now()-hrArm>3000){hrArm=Date.now();$('msg').textContent='もう一度押すと消えます';return;}

@@ -36,7 +36,7 @@
 #include <Update.h>
 #include "page.h"
 
-#define FW_VER "1.2.1"
+#define FW_VER "1.3.0"
 #define AP_SSID "MapMiru-L500V"
 #define AP_PASS "molletxi"
 
@@ -59,6 +59,7 @@ static const float VS_MV = 5000.0f;
 static const uint16_t RAX[12] = {600, 800, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 7500};
 static const uint8_t  KAX[8]  = {25, 35, 45, 55, 65, 75, 85, 100};
 static float MAPD[12][8];
+static uint8_t mapSrc = 0;          // 0 仮のマップ、1 吸い取りくんで測った純正（1.3 から）
 
 static void buildMap() {
   static const float wot[12] = {10, 10, 10, 14, 18, 21, 24, 26, 27, 28, 28, 28};
@@ -184,9 +185,31 @@ static void hMap() {
     for (int l = 0; l < 8; l++) { if (l) s += ","; s += String(MAPD[r][l], 1); }
     s += "]";
   }
-  s += "],\"ofs\":"; s += String(kpaOfs, 1);
+  s += "],\"src\":"; s += String(mapSrc);
+  s += ",\"ofs\":"; s += String(kpaOfs, 1);
   s += "}";
   sendJson(s);
+}
+
+// 吸い取ったマップを入れる：?d=96 個（0.5° 単位の整数、回転の行ごと）。キーを切っても消えない
+static void hMset() {
+  String d = server.hasArg("d") ? server.arg("d") : "";
+  uint8_t h[96]; int n = 0, i = 0, L = d.length();
+  while (i < L && n < 96) {
+    int j = d.indexOf(',', i); if (j < 0) j = L;
+    int v = d.substring(i, j).toInt();
+    if (v < 0 || v > 90) { sendJson("{\"ok\":0,\"e\":\"数字が 0〜45° の外\"}"); return; }
+    h[n++] = (uint8_t)v; i = j + 1;
+  }
+  if (n != 96) { sendJson("{\"ok\":0,\"e\":\"数字が 96 個ない\"}"); return; }
+  prefs.putBytes("mh", h, 96);
+  for (int r = 0; r < 12; r++) for (int l = 0; l < 8; l++) MAPD[r][l] = h[r * 8 + l] / 2.0f;
+  mapSrc = 1;
+  sendJson("{\"ok\":1,\"src\":1}");
+}
+static void hMdef() {
+  prefs.remove("mh"); buildMap(); mapSrc = 0;
+  sendJson("{\"ok\":1,\"src\":0}");
 }
 
 static void hHist() {
@@ -244,6 +267,8 @@ static void setupWeb() {
   server.on("/", HTTP_GET, []() { server.send(200, "text/html; charset=utf-8", PAGE); });
   server.on("/d", HTTP_GET, hData);
   server.on("/m", HTTP_GET, hMap);
+  server.on("/mset", HTTP_POST, hMset);
+  server.on("/mdef", HTTP_POST, hMdef);
   server.on("/h", HTTP_GET, hHist);
   server.on("/hr", HTTP_POST, hHistReset);
   server.on("/cal", HTTP_POST, hCal);
@@ -309,6 +334,11 @@ void setup() {
   kpaOfs = prefs.getFloat("ofs", 0);
   mst = prefs.getUChar("mst", 2);
   if (mst > 2) mst = 2;
+  if (prefs.getBytesLength("mh") == 96) {     // 吸い取ったマップがあれば、そっちを出す
+    uint8_t h[96]; prefs.getBytes("mh", h, 96); bool ok = true;
+    for (int i = 0; i < 96; i++) if (h[i] > 90) ok = false;
+    if (ok) { for (int r = 0; r < 12; r++) for (int l = 0; l < 8; l++) MAPD[r][l] = h[r * 8 + l] / 2.0f; mapSrc = 1; }
+  }
   if (prefs.getBytesLength("h") == sizeof(hist)) prefs.getBytes("h", hist, sizeof(hist));
   else memset(hist, 0, sizeof(hist));
   histTotal = prefs.getFloat("ht", 0);
