@@ -136,11 +136,12 @@ def fig_grid():
 
 
 def _resistor(x, y, bands, w=150):
-    o = [f'<line x1="{x-40}" y1="{y}" x2="{x+w+40}" y2="{y}" stroke="#8a9097" stroke-width="3"/>',
-         f'<rect x="{x}" y="{y-16}" width="{w}" height="32" rx="15" fill="#e9d6a8" stroke="#a88e57" stroke-width="1.5"/>']
+    """5 本線の抵抗：青い体に 4 本の色、少し離れて茶（誤差 1%）"""
+    o = [f'<line x1="{x-30}" y1="{y}" x2="{x+w+30}" y2="{y}" stroke="#8a9097" stroke-width="3"/>',
+         f'<rect x="{x}" y="{y-16}" width="{w}" height="32" rx="15" fill="#9fc3e6" stroke="#5f86ad" stroke-width="1.5"/>']
     for i, col in enumerate(bands):
-        o.append(f'<rect x="{x + w*(0.2+0.16*i) - 6:.1f}" y="{y-16}" width="12" height="32" fill="{col}"/>')
-    o.append(f'<rect x="{x + w*0.8 - 6:.1f}" y="{y-16}" width="12" height="32" fill="#c9a227"/>')
+        o.append(f'<rect x="{x + w*(0.17+0.13*i) - 5:.1f}" y="{y-16}" width="10" height="32" fill="{col}"/>')
+    o.append(f'<rect x="{x + w*0.82 - 5:.1f}" y="{y-16}" width="10" height="32" fill="#7a4a1e"/>')
     return o
 
 
@@ -148,16 +149,22 @@ def fig_parts():
     """部品の見分け方と向き"""
     o = []
     # 抵抗
-    o.append(t(20, 34, "抵抗（向きは無い）。金の帯を右にして、左から色を読む", 15, INK, "start", 700, FONT_J))
-    o += _resistor(70, 78, ["#d32f2f", "#d32f2f", "#d32f2f"])
-    o.append(t(310, 72, "赤 赤 赤 金 ＝ 2.2kΩ", 17, INK, "start", 700, FONT_J))
-    o.append(t(310, 96, "R1・R3 に使う（2 本）", 14, MUT, "start", 400, FONT_J))
-    o += _resistor(70, 148, ["#f2d100", "#7b3fc4", "#d32f2f"])
-    o.append(t(310, 142, "黄 紫 赤 金 ＝ 4.7kΩ", 17, INK, "start", 700, FONT_J))
-    o.append(t(310, 166, "R2・R4 に使う（2 本）", 14, MUT, "start", 400, FONT_J))
-    o.append(t(20, 200, "色が見分けにくい時は、テスターの Ω で測る（2.2k 前後と 4.7k 前後）", 13.5, MUT, "start", 400, FONT_J))
+    o.append(t(20, 34, "抵抗（向きは無い）。5 本線は、少し離れた茶の帯（誤差）を右にして、左から読む", 15, INK, "start", 700, FONT_J))
+    o += _resistor(70, 74, ['#d32f2f', '#d32f2f', '#1b1f24', '#7a4a1e'])
+    o.append(t(310, 72, "赤 赤 黒 茶 ＋ 茶 ＝ 2.2kΩ", 16, INK, "start", 700, FONT_J))
+    o.append(t(310, 94, "R1・R3（2 本）", 13.5, MUT, "start", 400, FONT_J))
+    o += _resistor(70, 124, ['#f2d100', '#7b3fc4', '#1b1f24', '#7a4a1e'])
+    o.append(t(310, 122, "黄 紫 黒 茶 ＋ 茶 ＝ 4.7kΩ", 16, INK, "start", 700, FONT_J))
+    o.append(t(310, 144, "R2・R4（2 本）", 13.5, MUT, "start", 400, FONT_J))
+    o += _resistor(70, 174, ['#7a4a1e', '#1b1f24', '#1b1f24', '#1b1f24'])
+    o.append(t(310, 172, "茶 黒 黒 黒 ＋ 茶 ＝ 100Ω", 16, INK, "start", 700, FONT_J))
+    o.append(t(310, 194, "R5（水温）", 13.5, MUT, "start", 400, FONT_J))
+    o += _resistor(70, 224, ['#7a4a1e', '#1b1f24', '#1b1f24', '#d32f2f'])
+    o.append(t(310, 222, "茶 黒 黒 赤 ＋ 茶 ＝ 10kΩ", 16, INK, "start", 700, FONT_J))
+    o.append(t(310, 244, "R6（水温）", 13.5, MUT, "start", 400, FONT_J))
+    o.append(t(20, 284, "100Ω と 10kΩ は両はじが茶で向きが分かりにくい。迷ったらテスターの Ω で測る", 13.5, MUT, "start", 400, FONT_J))
     # ダイオード
-    y = 250
+    y = 330
     o.append(t(20, y, "ダイオード（向きがある）。帯の付いている側が「K」", 15, INK, "start", 700, FONT_J))
     for i, (nm, sub) in enumerate((("1N4007（D1）", "黒い体に白い帯"), ("P6KE18A（D5）", "少し太い。帯が付いている"))):
         yy = y + 46 + i * 58
@@ -169,7 +176,7 @@ def fig_parts():
         o.append(t(310, yy + 20, sub, 13.5, MUT, "start", 400, FONT_J))
     o.append(t(20, y + 160, "この基板では、2 本とも帯を右に向けて付ける", 14, RED, "start", 700, FONT_J))
     # PC817
-    y = 460
+    y = 540
     o.append(t(20, y, "PC817（向きがある）。丸い印のある足が 1 番", 15, INK, "start", 700, FONT_J))
     by0, by1 = y + 54, y + 134
     o.append(f'<rect x="80" y="{by0}" width="110" height="{by1-by0}" rx="5" fill="#202225"/><circle cx="100" cy="{by1-18}" r="6" fill="#cfd3d8"/>')
@@ -184,7 +191,7 @@ def fig_parts():
     o.append(t(250, y + 100, "→ 左下から反時計回りに 1・2・3・4", 14, MUT, "start", 400, FONT_J))
     o.append(t(250, y + 126, "ソケットを使う時は、ソケットのくぼみも左に", 14, MUT, "start", 400, FONT_J))
     # 電解コンデンサ
-    y = 680
+    y = 760
     o.append(t(20, y, "電解コンデンサ C4（向きがある。逆だと壊れる）", 15, INK, "start", 700, FONT_J))
     o.append(f'<rect x="80" y="{y+24}" width="90" height="110" rx="12" fill="#253a8f"/><rect x="80" y="{y+24}" width="22" height="110" fill="#c9ced4"/>')
     o.append(t(91, y + 84, "−", 18, "#253a8f", w=800))
@@ -194,7 +201,7 @@ def fig_parts():
     o.append(t(250, y + 70, "帯（− の印）がある側の足が −", 16, INK, "start", 700, FONT_J))
     o.append(t(250, y + 96, "新品は、長い足が ＋", 14, MUT, "start", 400, FONT_J))
     o.append(t(250, y + 122, "この基板では − を上（o11）、＋ を下（q11）", 14, RED, "start", 700, FONT_J))
-    return svg(720, 890, o, "部品の見分け方と向き")
+    return svg(720, 970, o, "部品の見分け方と向き")
 
 
 def fig_solder():

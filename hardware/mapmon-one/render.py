@@ -12,11 +12,9 @@ KIND_COL = {"esp": "#2563c9", "pwr": "#c62828", "car": "#e07b00", "mp": "#2563c9
 NET_COL = {"5V": "#d32f2f", "GND": "#16181b", "3V3": "#2563c9", "IG12": "#7b3fc4", "COIL": "#e07b00", "WT": "#0f8a7a", "WTIN": "#0f8a7a"}
 SIG_COL = "#8a5a00"
 
-RCODE = {"10kΩ": ["#7a4a1e", INK, "#f08a00"], "100kΩ": ["#7a4a1e", INK, "#f2d100"], "1kΩ": ["#7a4a1e", INK, "#d32f2f"],
-         "4.7kΩ": ["#f2d100", "#7b3fc4", "#d32f2f"], "1MΩ": ["#7a4a1e", INK, "#2e9d3a"], "2.2kΩ": ["#d32f2f", "#d32f2f", "#d32f2f"],
-         "22kΩ": ["#d32f2f", "#d32f2f", "#f08a00"], "100Ω": ["#7a4a1e", INK, "#7a4a1e"]}
-RTXT = {"10kΩ": "茶 黒 橙", "100kΩ": "茶 黒 黄", "1kΩ": "茶 黒 赤", "4.7kΩ": "黄 紫 赤", "1MΩ": "茶 黒 緑",
-        "2.2kΩ": "赤 赤 赤", "22kΩ": "赤 赤 橙", "100Ω": "茶 黒 茶"}
+# 抵抗は 5 本線（金属皮膜・誤差 1%）。4 本の色＋少し離れた茶（誤差）
+RCODE = {"10kΩ": ["#7a4a1e", INK, INK, "#d32f2f"], "100kΩ": ["#7a4a1e", INK, INK, "#f08a00"], "1kΩ": ["#7a4a1e", INK, INK, "#7a4a1e"], "4.7kΩ": ["#f2d100", "#7b3fc4", INK, "#7a4a1e"], "1MΩ": ["#7a4a1e", INK, INK, "#f2d100"], "2.2kΩ": ["#d32f2f", "#d32f2f", INK, "#7a4a1e"], "22kΩ": ["#d32f2f", "#d32f2f", INK, "#d32f2f"], "100Ω": ["#7a4a1e", INK, INK, INK]}
+RTXT = {"10kΩ": "茶 黒 黒 赤 茶", "100kΩ": "茶 黒 黒 橙 茶", "1kΩ": "茶 黒 黒 茶 茶", "4.7kΩ": "黄 紫 黒 茶 茶", "1MΩ": "茶 黒 黒 黄 茶", "2.2kΩ": "赤 赤 黒 茶 茶", "22kΩ": "赤 赤 黒 赤 茶", "100Ω": "茶 黒 黒 黒 茶"}
 
 
 # 名前の位置：部品の真ん中からの ずれ（穴の数）、寄せ方、1 行か 2 行か
@@ -83,12 +81,12 @@ def axial(p, mirror=False):
     if k == "R":
         blen = min(ln - 18, 2.35 * P)
         o.append(f'<g transform="translate({cx:.1f},{cy:.1f}) rotate({ang:.1f})">')
-        o.append(f'<rect x="{-blen/2:.1f}" y="-7.5" width="{blen:.1f}" height="15" rx="7" fill="#e9d6a8" stroke="#a88e57" stroke-width="1.2"/>')
+        o.append(f'<rect x="{-blen/2:.1f}" y="-7.5" width="{blen:.1f}" height="15" rx="7" fill="#9fc3e6" stroke="#5f86ad" stroke-width="1.2"/>')
         bands = RCODE[p["val"]]
-        xs = [-blen / 2 + blen * f for f in (0.2, 0.36, 0.52)]
+        xs = [-blen / 2 + blen * f for f in (0.17, 0.3, 0.43, 0.56)]
         for x0, col in zip(xs, bands):
-            o.append(f'<rect x="{x0-2.6:.1f}" y="-7.5" width="5.2" height="15" fill="{col}"/>')
-        o.append(f'<rect x="{-blen/2+blen*0.8-2.6:.1f}" y="-7.5" width="5.2" height="15" fill="#c9a227"/>')
+            o.append(f'<rect x="{x0-2.3:.1f}" y="-7.5" width="4.6" height="15" fill="{col}"/>')
+        o.append(f'<rect x="{-blen/2+blen*0.82-2.3:.1f}" y="-7.5" width="4.6" height="15" fill="#7a4a1e"/>')
         o.append('</g>')
     elif k == "D":
         blen = min(ln - 18, 1.6 * P)
