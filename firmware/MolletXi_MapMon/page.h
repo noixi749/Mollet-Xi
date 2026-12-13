@@ -75,6 +75,12 @@ a{color:#8cc4ff}
  <b class="sec">大気で合わせる</b>
  <div class="hint">エンジンを止めて、キー ON の時に押す。桐生あたりなら 100 のままでいい。</div>
  <div class="row"><input id="cK" type="number" value="100" step="0.5"><button id="bCal">今を この kPa にする</button><button id="bCalR">合わせた分を消す</button></div>
+ <b class="sec">水温の所に出す物</b>
+ <div class="hint">水温センサーが分からない間は「電圧」にして、バッテリーの電圧を出せる（ファーム 1.2 から）。</div>
+ <div class="row"><button id="wm0">水温</button><button id="wm1">電圧（バッテリー）</button></div>
+ <div class="hint">電圧にする時の基板：<b>R5（100Ω）は付けない</b>（付けたまま 12V をつなぐと ESP32 が壊れる）。R6（10kΩ）はそのまま。2.2kΩ を C1 の 2 本の足に、裏で重ねてはんだ付けする（D32 と GND の間）。⑧ の線は IG 12V（⑨ と同じ所）へ。</div>
+ <div class="hint">テスターで測った電圧に合わせる：今 <span class="now" id="vNow">--</span></div>
+ <div class="row"><input id="vV" type="number" value="12.6" step="0.01">V<button id="bVc">今を この電圧にする</button><button id="bVr">合わせた分を消す</button></div>
  <b class="sec">水温を合わせる</b>
  <div class="hint">しなくても目安の数字は出る。合わせるなら、下のどれかの時に押す。1 回押すと 1 点。朝イチとサーモの 2 点がそろうと、よく合う。</div>
  <div class="hint">今：<span class="now" id="wNow">--</span>（センサー <span class="now" id="wRo">--</span>）・校正 <span class="now" id="wNn">-</span></div>
@@ -223,7 +229,10 @@ function show(){
  if(ok&&cur.s){$('vk').innerHTML=Math.round(cur.k)+'<span class="u">kPa</span>';$('lk').textContent='負圧';}
  else{$('vk').innerHTML='--<span class="u">kPa</span>';$('lk').textContent=ok?'負圧センサーなし':'負圧';}
  var w=$('vw');
- if(ok&&cur.w!=null){w.innerHTML=Math.round(cur.w)+'<span class="u">℃</span>';w.style.color=cur.w>=WRED?'#ff5a4e':cur.w>=WYEL?'#f0c828':cur.w<60?'#7fb8ff':'';
+ if(ok&&info.wm===1&&cur.bv!=null){var bv=cur.bv;w.innerHTML=bv.toFixed(1)+'<span class="u">V</span>';
+  w.style.color=bv>=15.2||bv<11.5?'#ff5a4e':bv<12.0?'#f0c828':'';$('lw').textContent=bv<6?'電圧（来ていない）':'電圧';}
+ else if(ok&&info.wm===1){w.innerHTML='--<span class="u">V</span>';w.style.color='';$('lw').textContent='電圧';}
+ else if(ok&&cur.w!=null){w.innerHTML=Math.round(cur.w)+'<span class="u">℃</span>';w.style.color=cur.w>=WRED?'#ff5a4e':cur.w>=WYEL?'#f0c828':cur.w<60?'#7fb8ff':'';
   $('lw').textContent=cur.w<60?'水温（冷）':'水温';}
  else{w.innerHTML='--<span class="u">℃</span>';w.style.color='';$('lw').textContent=ok?(info.wo===undefined?'水温（ファーム 1.1 から）':'水温センサーなし'):'水温';}
  var a=ok&&cur.r>0?adv(cur.r,cur.s?cur.k:100):null;
@@ -254,7 +263,7 @@ function post(u){if(MM)return nreq('POST',u,3000);return fetch(u,{method:'POST',
 
 function poll(){var t0=Date.now();
  get('/d').then(function(d){lastOk=Date.now();if(demo)return;
-  cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.w=(d.wo?d.w/10:null);cur.ok=true;for(var q in d)info[q]=d[q];
+  cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.w=(d.wo?d.w/10:null);cur.bv=(d.bv!=null?d.bv/100:null);cur.ok=true;for(var q in d)info[q]=d[q];
   if(cur.r>0&&M){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.s?cur.k:100))]);if(trail.length>30)trail.shift();}else trail=[];
   if(!cur.s)cur.k=100;show();dirty=true;status();
   if(!realM)loadMap();
@@ -318,6 +327,8 @@ function fillInfo(){$('iA').textContent=MM?MM.version():'ブラウザ';$('iV').t
  $('iWn').textContent=info.wn!=null?(info.wn?info.wn+' 点':'まだ（目安の曲線）'):'-';
  $('wNow').textContent=cur.ok&&cur.w!=null?(cur.w.toFixed(1)+' ℃'):'--';$('wRo').textContent=$('iWr').textContent;$('wNn').textContent=$('iWn').textContent;
  $('iT').textContent=Math.round(HT/60)+' 分';
+ $('wm0').className=info.wm===0?'on':'';$('wm1').className=info.wm===1?'on':'';
+ $('vNow').textContent=cur.ok&&info.wm===1&&cur.bv!=null?(cur.bv.toFixed(2)+' V'+(info.vk&&info.vk!==1000?'（合わせた分 ×'+(info.vk/1000).toFixed(3)+'）':'')):'--';
  for(var i=0;i<3;i++)$('m'+i).className=(info.mst===i)?'on':'';
  autoFill();}
 // ---- 専用スマホ（アプリの時だけ） ----
@@ -353,6 +364,13 @@ function wcal(id){if(demo)return ng();if(need11())return;var v=parseFloat($(id).
  if(!(v>-20&&v<130)){$('msg').textContent='温度は −20〜130℃ で入れてください';return;}
  post('/wcal?t='+encodeURIComponent(v)).then(function(j){
  $('msg').textContent=j.ok?('今を '+v+'℃ として覚えました（校正 '+j.wn+' 点）'):j.e;if(j.ok)info.wn=j.wn;}).catch(ng);}
+function need12(){if(info.wm===undefined&&info.v){$('msg').textContent='ファームを 1.2 にすると使えます';return true;}return false;}
+[0,1].forEach(function(i){$('wm'+i).onclick=function(){if(demo)return ng();if(need12())return;
+ post('/wm?m='+i).then(function(j){if(j.ok){info.wm=j.wm;fillInfo();show();$('msg').textContent=i?'水温の所に電圧を出します':'水温の所に水温を出します';}else $('msg').textContent=j.e;}).catch(ng);};});
+$('bVc').onclick=function(){if(demo)return ng();if(need12())return;var v=parseFloat($('vV').value);
+ if(!(v>=6&&v<=18)){$('msg').textContent='電圧は 6〜18V で入れてください';return;}
+ post('/vcal?v='+encodeURIComponent(v)).then(function(j){$('msg').textContent=j.ok?('今を '+v+'V に合わせました'):j.e;if(j.ok)info.vk=j.vk;}).catch(ng);};
+$('bVr').onclick=function(){if(demo)return ng();if(need12())return;post('/vcal?v=0').then(function(){info.vk=1000;$('msg').textContent='電圧の合わせた分を消しました';}).catch(ng);};
 $('bWa').onclick=function(){wcal('wA');};
 $('bWt').onclick=function(){wcal('wT');};
 $('bWcal').onclick=function(){wcal('cW');};

@@ -40,7 +40,7 @@
 #include "page.h"
 #include "WaterTemp.h"
 
-#define FW_VER "1.1.1"
+#define FW_VER "1.2.0"
 #define AP_SSID "MapMiru-L500V"
 #define AP_PASS "molletxi"
 
@@ -139,6 +139,12 @@ static WtCal wt;
 static float mvWt = 3300, rawWt = 4095;
 static bool wtOk = false;
 static float wtR = -1, wtC = 0;
+// 水温の所を「電圧」にもできる（wm=1）。基板は R5（100Ω）を付けず、D32〜GND に 2.2kΩ、⑧ を IG 12V へ
+// ⑧ → R6 10kΩ → D32 → 2.2kΩ → GND。15V で D32 が約 2.7V
+static uint8_t wm = 1;            // 0 水温 1 電圧
+static float vk = 1.0f;           // 電圧の校正（テスターに合わせる）
+static const float VDIV = (10.0f + 2.2f) / 2.2f;
+static float battV() { return mvWt / 1000.0f * VDIV * vk; }
 static void wtUpdate() {
   wtR = rawWt > 4060 ? -1.0f : wtemp::ohms(mvWt, wt.pu);  // 振り切れ＝線が切れている
   wtOk = wtR > 0;
@@ -186,6 +192,9 @@ static void hData() {
   s += ",\"w\":"; s += String(wtOk ? (int)lroundf(wtC * 10) : 0);
   s += ",\"wr\":"; s += String(wtOk ? (int)lroundf(wtR) : 0);
   s += ",\"wn\":"; s += String(wt.n);
+  s += ",\"wm\":"; s += String(wm);
+  s += ",\"bv\":"; s += String((int)lroundf(battV() * 100));
+  s += ",\"vk\":"; s += String((int)lroundf(vk * 1000));
   s += ",\"mst\":"; s += String(mst);
   s += "}";
   sendJson(s);
@@ -255,6 +264,7 @@ static void hMst() {
 
 // 水温の校正：?t=80 … 今のセンサーの抵抗をこの温度として覚える（お湯と温度計で）
 static void hWcal() {
+  if (wm == 1) { sendJson("{\"ok\":0,\"e\":\"今は水温の所に電圧を出す設定です\"}"); return; }
   if (!wtOk) { sendJson("{\"ok\":0,\"e\":\"水温センサーがつながっていません\"}"); return; }
   if (!server.hasArg("t")) { sendJson("{\"ok\":0,\"e\":\"温度を入れてください\"}"); return; }
   float tc = server.arg("t").toFloat();
@@ -265,6 +275,25 @@ static void hWcal() {
   prefs.putBytes("wt", &wt, sizeof(WtCal));
   wtUpdate();
   sendJson(String("{\"ok\":1,\"wn\":") + wt.n + "}");
+}
+// 水温の所に出す物：?m=0 水温、?m=1 電圧
+static void hWm() {
+  int v = server.hasArg("m") ? server.arg("m").toInt() : -1;
+  if (v < 0 || v > 1) { sendJson("{\"ok\":0,\"e\":\"0 か 1\"}"); return; }
+  wm = v; prefs.putUChar("wm", wm);
+  sendJson(String("{\"ok\":1,\"wm\":") + wm + "}");
+}
+// 電圧の校正：?v=12.60 … テスターで測った電圧に合わせる。?v=0 で元に戻す
+static void hVcal() {
+  float v = server.hasArg("v") ? server.arg("v").toFloat() : -1;
+  if (v == 0) { vk = 1.0f; prefs.putFloat("vk", vk); sendJson("{\"ok\":1,\"vk\":1000}"); return; }
+  if (v < 6 || v > 18) { sendJson("{\"ok\":0,\"e\":\"電圧は 6〜18V で\"}"); return; }
+  float raw = mvWt / 1000.0f * VDIV;
+  if (raw < 3.0f) { sendJson("{\"ok\":0,\"e\":\"電圧が来ていません（⑧ の線と 2.2kΩ を確かめて）\"}"); return; }
+  float k = v / raw;
+  if (k < 0.8f || k > 1.25f) { sendJson("{\"ok\":0,\"e\":\"ずれが大きすぎる。基板の抵抗を確かめて\"}"); return; }
+  vk = k; prefs.putFloat("vk", vk);
+  sendJson(String("{\"ok\":1,\"vk\":") + (int)lroundf(vk * 1000) + "}");
 }
 static void hWclr() {
   wt.n = 0; prefs.putBytes("wt", &wt, sizeof(WtCal)); wtUpdate();
@@ -289,6 +318,8 @@ static void setupWeb() {
   server.on("/mst", HTTP_POST, hMst);
   server.on("/wcal", HTTP_POST, hWcal);
   server.on("/wclr", HTTP_POST, hWclr);
+  server.on("/wm", HTTP_POST, hWm);
+  server.on("/vcal", HTTP_POST, hVcal);
   server.on("/update", HTTP_GET, []() { server.send(200, "text/html; charset=utf-8", UPD_PAGE); });
   server.on("/update", HTTP_POST,
     []() {
@@ -328,7 +359,8 @@ static void serialCmd() {
     if (line == "st" || line == "?") {
       Serial.printf("マップ見る君 %s  回転 %d rpm  負圧 %.1f kPa  D34 %d mV  センサー %s（%s）  パルス %u  補正 %.1f\n",
         FW_VER, (int)rpmNow, kpaNow(), (int)mvF, mapOk ? "OK" : "なし", mstName(), (unsigned)pulses, kpaOfs);
-      if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、D32 %.0fmV、校正 %u 点）\n", wtC, wtR, mvWt, (unsigned)wt.n);
+      if (wm == 1) Serial.printf("電圧 %.2fV（D32 %.0fmV、校正 %.3f）\n", battV(), mvWt, vk);
+      else if (wtOk) Serial.printf("水温 %.1f℃（%.1fΩ、D32 %.0fmV、校正 %u 点）\n", wtC, wtR, mvWt, (unsigned)wt.n);
       else Serial.printf("水温 センサーなし（D32 %.0fmV）\n", mvWt);
     } else if (line.length()) {
       Serial.println("st と打つと今の値が出ます");
@@ -355,6 +387,9 @@ void setup() {
   if (mst > 2) mst = 2;
   if (prefs.getBytesLength("wt") == sizeof(WtCal)) prefs.getBytes("wt", &wt, sizeof(WtCal));
   if (wt.pu < 10 || wt.pu > 20000) wt.pu = 100;
+  wm = prefs.getUChar("wm", 1) ? 1 : 0;
+  vk = prefs.getFloat("vk", 1.0f);
+  if (!(vk > 0.8f && vk < 1.25f)) vk = 1.0f;
   if (wt.n > wtemp::MAXP) wt.n = 0;
   for (int i = 0; i < wt.n; i++)
     if (!(wt.r[i] > 0.5f && wt.r[i] < 1e6f) || wt.t[i] < -400 || wt.t[i] > 1500) { wt.n = 0; break; }
