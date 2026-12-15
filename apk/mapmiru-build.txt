@@ -1,8 +1,8 @@
 結果 OK
-時刻 2026-12-15 10:37
-版 1.5.0
-コミット 3f90ecf
-大きさ 70524 バイト
+時刻 2026-12-15 10:51
+版 1.6.0
+コミット 3054636
+大きさ 82812 バイト
 署名 仮の鍵（毎回ちがう。入れ直す時は前のをアンインストール）
 
 --- 記録 ---
@@ -19,6 +19,6 @@ Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) wi
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner sign --ks build-mapmiru/key.p12 --ks-pass pass:kakeru-debug --ks-key-alias kakeru --out build-mapmiru/MapMiru.apk build-mapmiru/aligned.apk
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner verify --print-certs build-mapmiru/MapMiru.apk
 Signer #1 certificate DN: CN=Naohisa Akiyama
-Signer #1 certificate SHA-256 digest: 813597b2cb2286900103c1e588ff6b7e1e0128883d24bf84d91591405cb86daa
-Signer #1 certificate SHA-1 digest: eca0bb7b8474603c0881be0439009766e6281250
-Signer #1 certificate MD5 digest: 8cd5da11f0531f6656d43b3fcc8198ec
+Signer #1 certificate SHA-256 digest: 56ef39f3b2f359cea4ff41c820582ae16016741218052f858eafca4501013e32
+Signer #1 certificate SHA-1 digest: 23c350246c380517b6472df6a871ae759d027fed
+Signer #1 certificate MD5 digest: 06df91005e0bdca6d9a6851dc8f83f50
