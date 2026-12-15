@@ -27,6 +27,8 @@
               速い車速を流して、決めた km だけ進めたら自動で止まる（odoadd）。電源が切れても続きから。
               車速センサーにパルスが来たら（車が動いたら）すぐやめる。進めるだけで、戻すことはできない
     ・Bluetooth（2.5）スマホから「MolletXi-Meter」に Bluetooth（SPP）でつなぐと、USB と同じコマンドが使える。
+    ・車速を流す（2.5.6）Bluetooth から kmhon が来たら、0.1 秒ごとに「@K 45.3」（km/h）を Bluetooth にだけ流す。
+              マップ見る君のアプリが車速をもらうのに使う。kmhoff か、スマホが切れたら止める。kmhon・kmhoff は画面に出さない
               書き込む君の「Bluetooth で書き込む」で、USB を挿さずにファームを入れ替えられる（ota）。
               2.4 以前からの最初の 1 回だけは USB で書く
 
@@ -74,7 +76,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.5"
+#define FW_VER "2.5.6"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -848,6 +850,27 @@ void rxDrain() {
 }
 
 // ---------------------------------------------------------------- まとめて回す
+// ---------------------------------------------------------------- 車速を Bluetooth に流す（2.5.6）
+// kmhon で始めて、0.1 秒ごとに「@K 45.3」。Bluetooth にだけ出す（USB には出さない）。スマホが切れたら止める
+bool kmhStream = false;
+uint32_t kmhStreamMs = 0;
+void kmhStreamTick() {
+  if (!kmhStream) return;
+  if (!btHasClient()) { kmhStream = false; return; }
+  uint32_t ms = millis();
+  if (ms - kmhStreamMs < 100) return;
+  kmhStreamMs = ms;
+  if ((int32_t)(ms - btMuteUntil) < 0) return;
+  float k = (mode == M_RUN) ? kmhShown : sensorKmh();
+  if (k < 0) k = 0;
+  char b[24];
+  int n = snprintf(b, sizeof b, "@K %.1f\n", k);
+  Con.flushBt();                                     // 書きかけの行と混ざらないように
+  uint32_t t0 = millis();
+  SerialBT.write((const uint8_t*)b, n);
+  if (millis() - t0 > 100) btMuteUntil = millis() + 5000;
+}
+
 void tick() {
   readInputs();
   speedTick();
@@ -858,6 +881,7 @@ void tick() {
   rxDrain();
   canService();
   ledTick();
+  kmhStreamTick();
 }
 
 bool userAbort() {
@@ -962,6 +986,7 @@ void printIds() {
 void printHelp() {
   Con.println("\n--- コマンド ---");
   Con.println("st              今の状態");
+  Con.println("kmhon / kmhoff  Bluetooth に車速（@K 45.3）を 0.1 秒ごとに流す／止める（マップ見る君のアプリ用・画面には出ない）");
   Con.println("run             変換（電源を入れたら自動でこれ）");
   Con.println("stop            何も送らない（メーターの警告灯が点くはず）");
   Con.println("send 60         60 km/h を送り続ける（send off で変換に戻す）");
@@ -1427,6 +1452,9 @@ void doOta(uint32_t size, const char* md5) {
 void handle(String s) {
   s.trim();
   if (!s.length()) return;
+  // マップ見る君のアプリが 3 秒ごとに送ってくる。画面に出さない（2.5.6）
+  if (s.equalsIgnoreCase("kmhon")) { if (cmdFromBt) kmhStream = true; return; }
+  if (s.equalsIgnoreCase("kmhoff")) { kmhStream = false; return; }
   Con.printf("> %s\n", s.c_str());
   char buf[128];
   s.toCharArray(buf, sizeof(buf));

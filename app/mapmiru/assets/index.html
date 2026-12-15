@@ -14,10 +14,10 @@ button.on{background:#2b4a7a;border-color:#4b78bd}
 button.demo{background:#5a3d0a;border-color:#c98a1b}
 #tachoW{flex:1;position:relative;min-height:0}
 #tacho{position:absolute;left:0;top:0;width:100%;height:100%}
-#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .tile{background:#141a21;border:1px solid #232b35;border-radius:10px;padding:5px 8px 6px;min-width:0}
 .lb{font-size:11.5px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v{font-size:clamp(18px,min(5.8vh,3.3vw),38px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v{font-size:clamp(18px,min(5.4vh,3.6vw),38px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .u{font-size:.45em;font-weight:500;color:#8b939c;margin-left:2px}
 #mapW{position:relative;flex:none}
 #cv{position:absolute;left:0;top:0;width:100%;height:100%}
@@ -47,6 +47,7 @@ a{color:#8cc4ff}
   <div id="tiles">
    <div class="tile"><div class="lb" id="lk">負圧</div><div class="v" id="vk">--<span class="u">kPa</span></div></div>
    <div class="tile"><div class="lb" id="la">進角（仮）</div><div class="v" id="va">--<span class="u">°</span></div></div>
+   <div class="tile"><div class="lb" id="ls">車速</div><div class="v" id="vs">--<span class="u">km/h</span></div></div>
    <div class="tile"><div class="lb">最大回転 rpm</div><div class="v" id="vm">--</div></div>
   </div>
  </div>
@@ -75,6 +76,10 @@ a{color:#8cc4ff}
  <div class="row"><button id="bMs">吸い取ったマップを入れる</button><button id="bMd">仮のマップに戻す</button></div>
  <div id="msW" style="display:none"><textarea id="msT" style="width:100%;box-sizing:border-box;height:80px;font-size:13px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px" placeholder="吸い取りくんの「コピー」を長押しで貼る"></textarea>
  <div class="row"><button id="bMsOk">入れる</button><button id="bMsNo">やめる</button></div></div>
+ <b class="sec">車速（メーター変換器から Bluetooth）</b>
+ <div class="hint">メーター変換器（ファーム 2.5.6 から）に Bluetooth でつないで車速をもらう。配線はいらない。「マップ」を押して「車速」にすると、マスごとの平均車速が出る（2 km/h より遅い時は数えない）。書き込む君で Bluetooth 書き込みをする時は「切」にする。</div>
+ <div class="row"><button id="sOn">車速：切</button><span class="now" id="sSt">-</span></div>
+ <div class="row"><button id="sBt">スマホの Bluetooth 設定</button><button id="sRst">車速のマスを消す</button></div>
  <b class="sec">滞在を消す</b>
  <div class="hint">どのマスに何秒いたかと、最大回転を 0 にする。2 回押すと消える。</div>
  <div class="row"><button id="bHr">滞在を消す</button></div>
@@ -96,11 +101,22 @@ a{color:#8cc4ff}
 var YEL=6000, RED=6900, TMAX=8000;
 var RA=[600,800,1000,1500,2000,2500,3000,3500,4000,5000,6000,7500];
 var KA=[25,35,45,55,65,75,85,100];
-var M=null, H=null, HT=0, mode=0; // 0=進角 1=滞在
+var M=null, H=null, HT=0, mode=0; // 0=進角 1=滞在 2=車速
 var cur={r:0,k:100,s:0,w:null,ok:false}, disp={x:-1,y:-1}, trail=[], lastOk=0, dirty=true, info={};
 var demo=false, dm=null, realM=null;
 var $=function(i){return document.getElementById(i)};
 var cv=$('cv'), ctx=cv.getContext('2d'), tc=$('tacho'), tx=tc.getContext('2d');
+var MODEN=['進角','滞在','車速'];
+
+// ---- 車速（メーター変換器から Bluetooth・アプリだけ） ----
+// マスごとに [車速×秒の合計, 秒] を持つ。平均＝合計÷秒。2 km/h より遅い時は数えない（D で止まっている時など）
+var spd={on:false,st:'off',v:0,ok:false,n:0}, VR=null, vDirty=false, vLast=0;
+function vNew(){var a=[];for(var i=0;i<RA.length;i++){var r=[];for(var j=0;j<KA.length;j++)r.push([0,0]);a.push(r);}return a;}
+function vLoad(){try{var o=JSON.parse(localStorage.getItem('mmV')||'null');if(o&&o.v&&o.v.length===RA.length&&o.v[0].length===KA.length)return o.v;}catch(e){}return vNew();}
+function vSave(){try{localStorage.setItem('mmV',JSON.stringify({v:VR}));}catch(e){}}
+function vAdd(A,r,k,v,dt){if(!A||r<=0||v<2||dt<=0||dt>0.5)return false;var i=near(RA,r),j=near(KA,k);if(!A[i]||!A[i][j])return false;A[i][j][0]+=v*dt;A[i][j][1]+=dt;return true;}
+function vCur(){return demo&&dm?dm.V:VR;}
+function spdCol(t){return 'hsl('+(170-145*t)+',60%,'+(26+12*t)+'%)';}
 
 // 箱から読めない時のマップ（ファームの最初のマップと同じ式）
 function defMap(){var wot=[10,10,10,14,18,21,24,26,27,28,28,28],vac=[15,15,15,12,8,4,0,0],m=[];
@@ -169,11 +185,14 @@ function draw(){
  if(!M){ctx.fillStyle='#8b939c';ctx.font='16px sans-serif';ctx.textAlign='left';ctx.fillText('マップを読んでいます…',14,30);return;}
  var mn=99,mx=-99,i,j;for(i=0;i<12;i++)for(j=0;j<8;j++){mn=Math.min(mn,M[i][j]);mx=Math.max(mx,M[i][j]);}
  var hm=0;if(H)for(i=0;i<12;i++)for(j=0;j<8;j++)hm=Math.max(hm,H[i][j]);
+ var VA=vCur(),vmax=40;if(VA)for(i=0;i<VA.length;i++)for(j=0;j<VA[i].length;j++){var q=VA[i][j];if(q[1]>=0.3)vmax=Math.max(vmax,q[0]/q[1]);}
  var fs=Math.max(9,Math.min(cw*0.42,ch*0.36,20));
  ctx.textAlign='center';ctx.textBaseline='middle';
  for(i=0;i<12;i++)for(j=0;j<8;j++){
   var x=L.ml+i*cw,y=L.mt+(7-j)*ch,txt='';
   if(mode===0){ctx.fillStyle=hsl(mx>mn?(M[i][j]-mn)/(mx-mn):0.5);txt=(M[i][j]%1?M[i][j].toFixed(1):String(M[i][j]));}
+  else if(mode===2){var c=VA&&VA[i]?VA[i][j]:null;
+   if(c&&c[1]>=0.3){var av=c[0]/c[1];ctx.fillStyle=spdCol(Math.min(1,av/vmax));txt=String(Math.round(av));}else ctx.fillStyle='#14181e';}
   else{var v=H?H[i][j]:0;var a=hm>0?Math.sqrt(v/hm):0;ctx.fillStyle=v>0?'rgba(255,'+Math.round(150-60*a)+',30,'+(0.12+0.78*a)+')':'#14181e';
    if(v>0&&HT>0){var p=v/HT*100;txt=p>=10?p.toFixed(0):p>=0.1?p.toFixed(1):'·';}}
   ctx.fillRect(x+0.5,y+0.5,cw-1,ch-1);
@@ -184,6 +203,9 @@ function draw(){
  for(i=0;i<12;i++)ctx.fillText(rl(RA[i]),L.ml+i*cw+cw/2,h-L.mb/2);
  ctx.textAlign='right';for(j=0;j<8;j++)ctx.fillText(String(KA[j]),L.ml-3,L.mt+(7-j)*ch+ch/2);
  ctx.save();ctx.translate(7,L.mt+4*ch);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.font='10px sans-serif';ctx.fillText('負圧 kPa（上＝全開）',0,0);ctx.restore();
+ if(mode===2){var any=false;if(VA)for(i=0;i<VA.length&&!any;i++)for(j=0;j<VA[i].length;j++)if(VA[i][j][1]>=0.3){any=true;break;}
+  if(!any){ctx.fillStyle='rgba(232,234,237,.85)';ctx.font=Math.max(12,Math.min(16,cw*0.5))+'px sans-serif';ctx.textAlign='center';
+   ctx.fillText(spd.ok||demo?'走ると、マスごとの平均車速が出ます':'車速が来ていません（設定 → 車速）',L.ml+6*cw,L.mt+4*ch);}}
  // 今の場所
  if(cur.ok&&cur.r>0){
   var ni=near(RA,cur.r),nj=near(KA,cur.k);
@@ -211,6 +233,9 @@ function show(){
  var a=ok&&cur.r>0?adv(cur.r,cur.s?cur.k:100):null;
  $('va').innerHTML=(a===null?'--':a.toFixed(1))+'<span class="u">°</span>';
  $('vm').textContent=(info.mr!=null?String(info.mr):'--');
+ var sv=demo&&dm?dm.v:(spd.ok?spd.v:null);
+ $('vs').innerHTML=(sv===null?'--':String(Math.round(sv)))+'<span class="u">km/h</span>';
+ $('ls').textContent=demo||spd.ok?'車速':(!MM?'車速（アプリだけ）':(spd.on?'車速（つないでいます）':'車速（設定で入）'));
  drawTacho();
 }
 var STX={none:'つないでいます',sys:'Wi-Fi「MapMiru-L500V」を待っています',ask:'Wi-Fi の「接続」を押してください',ok:'箱の返事を待っています',lost:'Wi-Fi が切れました（押すとつなぎ直す）',
@@ -241,15 +266,26 @@ function poll(){var t0=Date.now();
   if(!cur.s)cur.k=100;show();dirty=true;status();
   if(!realM)loadMap();
  }).catch(function(){}).then(function(){setTimeout(poll,Math.max(10,100-(Date.now()-t0)));});}
-function loadMap(){get('/m',3000).then(function(m){realM=m.m;RA=m.ra;KA=m.ka;if(!demo)M=m.m;info.v=m.v;info.ofs=m.ofs;info.src=m.src;dirty=true;srcLb();}).catch(function(){});}
+function loadMap(){get('/m',3000).then(function(m){realM=m.m;RA=m.ra;KA=m.ka;if(!VR||VR.length!==RA.length||VR[0].length!==KA.length)VR=vLoad();if(!demo)M=m.m;info.v=m.v;info.ofs=m.ofs;info.src=m.src;dirty=true;srcLb();}).catch(function(){});}
 function srcLb(){var j=info.src===1&&!demo;$('la').textContent=j?'進角（純正）':'進角（仮）';$('mSrc').textContent=info.src===1?'吸い取った純正':(info.src===0?'仮のマップ':'仮のマップ（ファーム 1.3 で入れかえられる）');}
 function loadHist(){if(demo)return;get('/h',3000).then(function(h){if(demo)return;H=h.h;HT=h.t;if(mode===1)dirty=true;}).catch(function(){});}
 setInterval(loadHist,2000);
 
+// 車速：0.1 秒ごとにアプリ（Java）から読んで、今のマスに足す
+var sShow=0;
+function spdTick(){var now=Date.now(),dt=vLast?(now-vLast)/1000:0;vLast=now;
+ if(MM&&MM.spd){try{var o=JSON.parse(MM.spd());spd.on=!!o.on;spd.st=o.st||'off';spd.n=o.n||0;spd.v=o.v||0;
+  spd.ok=spd.on&&spd.st==='ok'&&o.age>=0&&o.age<1000;}catch(e){spd.ok=false;}}
+ if(!demo&&spd.ok&&cur.ok&&cur.r>0&&vAdd(VR,cur.r,cur.s?cur.k:100,spd.v,dt)){vDirty=true;if(mode===2)dirty=true;}
+ if(!demo&&now-sShow>300){sShow=now;show();}}
+setInterval(spdTick,100);
+setInterval(function(){if(vDirty){vDirty=false;vSave();}},10000);
+document.addEventListener('visibilitychange',function(){if(document.hidden&&vDirty){vDirty=false;vSave();}});
+
 // ---- デモ：箱が無くても走っているつもりで動く ----
 // 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す
 function demoStart(){
- dm={t:0,last:Date.now(),r:0,k:100,ph:0,pt:0,gear:1,mr:0,H:[],HT:0};
+ dm={t:0,last:Date.now(),r:0,k:100,ph:0,pt:0,gear:1,mr:0,H:[],HT:0,v:0,V:vNew()};
  for(var i=0;i<12;i++){dm.H.push([0,0,0,0,0,0,0,0]);}
  if(!M)M=realM||defMap();
  H=dm.H;HT=0;trail=[];disp.x=-1;
@@ -259,7 +295,7 @@ var PH=[ // [秒, 名前]
 function wob(t,a,b){return Math.sin(t*a)*0.6+Math.sin(t*b)*0.4;}
 function demoStep(){
  var now=Date.now(),dt=Math.min(0.1,(now-dm.last)/1000);dm.last=now;dm.t+=dt;dm.pt+=dt;
- var p=PH[dm.ph];if(dm.pt>=p[0]){dm.pt=0;dm.ph=(dm.ph+1)%PH.length;p=PH[dm.ph];if(p[1]==='wot')dm.gear=1;}
+ var p=PH[dm.ph];if(dm.pt>=p[0]){dm.pt=0;dm.ph=(dm.ph+1)%PH.length;p=PH[dm.ph];if(p[1]==='wot'||p[1]==='idle'||p[1]==='stop')dm.gear=1;}
  var tr=dm.r,tk=dm.k,n=p[1],t=dm.t;
  if(n==='stop'){tr=0;tk=100;}
  else if(n==='idle'){tr=820+40*wob(t,3.1,7.3);tk=33+2*wob(t,2.3,5.1);}
@@ -273,6 +309,10 @@ function demoStep(){
  if(n==='wot'||n==='lift'||n==='decel'||n==='part')dm.r=tr;else dm.r+=(tr-dm.r)*Math.min(1,dt*3);
  dm.k+=(tk-dm.k)*Math.min(1,dt*6);
  if(dm.r>dm.mr)dm.mr=Math.round(dm.r);
+ // 車速：回転 ÷ ギアの比。踏んでいる時はトルコンが少し滑る。止まっている・アイドルは 0
+ var RT=[0,95,55,38],tv=(n==='stop'||n==='idle')?0:dm.r/RT[dm.gear]*(1-0.1*Math.max(0,(dm.k-40)/60)*(dm.r<3000?1:0.4));
+ dm.v+=(tv-dm.v)*Math.min(1,dt*4);if(dm.v<0.3)dm.v=0;
+ if(dm.r>=50&&vAdd(dm.V,dm.r,dm.k,dm.v,dt)&&mode===2)dirty=true;
  cur.r=dm.r<50?0:dm.r;cur.k=dm.k;cur.s=1;cur.ok=true;info.mr=dm.mr;
  if(cur.r>0){var ri=near(RA,cur.r),ki=near(KA,cur.k);dm.H[ri][ki]+=dt;dm.HT+=dt;HT=dm.HT;
   if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10)){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.k))]);if(trail.length>30)trail.shift();}}
@@ -286,7 +326,7 @@ function setDemo(on){demo=on;setTimeout(srcLb,0);var b=$('bDemo');b.className=on
 
 // ---- ボタン ----
 $('bDemo').onclick=function(){setDemo(!demo);};
-$('bMode').onclick=function(){mode=1-mode;this.textContent=mode?'滞在':'進角';this.className=mode?'on':'';if(mode)loadHist();dirty=true;};
+$('bMode').onclick=function(){mode=(mode+1)%3;this.textContent=MODEN[mode];this.className=mode?'on':'';if(mode===1)loadHist();dirty=true;};
 $('bFs').onclick=function(){if(MM){MM.fullscreen();return;}var e=document.documentElement;
  if(!document.fullscreenElement&&!document.webkitFullscreenElement){var p=e.requestFullscreen?e.requestFullscreen():(e.webkitRequestFullscreen?e.webkitRequestFullscreen():null);
   if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});}).catch(function(){});}
@@ -297,7 +337,19 @@ function fillInfo(){$('iA').textContent=MM?MM.version():'ブラウザ';$('iV').t
  $('iO').textContent=(info.ofs!=null?(info.ofs>0?'+':'')+info.ofs+' kPa':'-');$('iN').textContent=(info.n!=null?info.n:'-');
  $('iT').textContent=Math.round(HT/60)+' 分';
  for(var i=0;i<3;i++)$('m'+i).className=(info.mst===i)?'on':'';
- autoFill();}
+ spdFill();autoFill();}
+var SSTX={off:'切',perm:'Bluetooth の許可がいる（「入」をもう一度押して許可）',btoff:'スマホの Bluetooth が切れている',search:'MolletXi-Meter を探しています',
+ nf:'MolletXi-Meter が見つからない（変換器の電源を入れる。だめならスマホの Bluetooth 設定でペアリング）',conn:'つないでいます',lost:'切れた。つなぎ直します'};
+function spdFill(){var b=$('sOn');
+ if(!MM||!MM.spd){b.textContent='車速：アプリだけ';$('sSt').textContent='ブラウザでは使えない';return;}
+ b.textContent='車速：'+(spd.on?'入':'切');b.className=spd.on?'on':'';
+ var t=spd.st==='ok'?(spd.n>0?'つながっている・'+(spd.ok?Math.round(spd.v)+' km/h':'車速が止まっている'):'つながったけど車速が来ない（変換器のファームを 2.5.6 に）'):(SSTX[spd.st]||spd.st);
+ $('sSt').textContent=spd.on?t:'切';}
+$('sOn').onclick=function(){if(!MM||!MM.setSpd)return;var on=!spd.on;MM.setSpd(on);spd.on=on;spd.st=on?'conn':'off';
+ $('msg').textContent=on?'メーター変換器につなぎます（初めは Bluetooth の許可が出たら「許可」）':'車速を切りました';spdFill();};
+$('sBt').onclick=function(){if(MM&&MM.openBtSetting)MM.openBtSetting();};
+var srArm=0;$('sRst').onclick=function(){if(Date.now()-srArm>3000){srArm=Date.now();$('msg').textContent='もう一度押すと車速のマスが消えます';return;}
+ srArm=0;if(demo&&dm){dm.V=vNew();$('msg').textContent='デモの車速を消しました';}else{VR=vNew();vSave();$('msg').textContent='車速のマスを消しました';}dirty=true;};
 // ---- 専用スマホ（アプリの時だけ） ----
 var AI=null,aHtml='';
 function autoFill(){if(!MM||!MM.autoInfo)return;$('autoSec').style.display='block';
@@ -345,6 +397,7 @@ $('bHr').onclick=function(){if(demo){dm.H.forEach(function(r){for(var i=0;i<8;i+
  hrArm=0;post('/hr').then(function(){H=null;HT=0;loadHist();$('msg').textContent='滞在を消しました';dirty=true;}).catch(ng);};
 
 window.addEventListener('resize',size);
+VR=vLoad();
 size();show();loadMap();poll();loadHist();requestAnimationFrame(frame);
 })();
 </script></body></html>

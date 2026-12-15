@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     static final int REQ_PERM = 1;
     static final int REQ_FILE = 2;
     static final int REQ_NOTIF = 3;
+    static final int REQ_BT = 4;
     static final long SLEEP_MS = 20000;
 
     WebView web;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
     boolean fs = false;
     boolean auto = false;
     BroadcastReceiver powerRx;
+    SpeedLink spd;   // 車速：メーター変換器から Bluetooth（1.5 から）
     final Runnable sleepR = new Runnable() {
         public void run() {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -113,6 +115,8 @@ public class MainActivity extends Activity {
         else requestPermissions(needPerms(), REQ_PERM);
         watchPower();
         handleIntent(getIntent());
+        spd = new SpeedLink(this);
+        spd.start();
     }
 
     @Override
@@ -186,6 +190,7 @@ public class MainActivity extends Activity {
         unreg(cbSpec); cbSpec = null;
         unreg(cbWifi); cbWifi = null;
         h.removeCallbacks(sleepR);
+        if (spd != null) spd.stop();
         if (powerRx != null) { try { unregisterReceiver(powerRx); } catch (Exception ignored) { } powerRx = null; }
         pool.shutdownNow();
         upPool.shutdownNow();
@@ -225,6 +230,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, perms, res);
         // 許可がなくても一度は試す（機種によってはいらない）
         if (code == REQ_PERM) requestSpec();
+        if (code == REQ_BT && spd != null) spd.start();
     }
 
     // ---------- Wi-Fi ----------
@@ -530,6 +536,45 @@ public class MainActivity extends Activity {
                     else if ("wifi".equals(what)) openSettings(Settings.ACTION_WIFI_SETTINGS, false);
                 }
             });
+        }
+
+        // ---- 車速（メーター変換器から Bluetooth） ----
+        @JavascriptInterface
+        public String spd() {
+            try {
+                JSONObject o = new JSONObject();
+                SpeedLink l = spd;
+                if (l == null) return "{}";
+                o.put("on", l.on);
+                o.put("st", l.st);
+                o.put("v", (double) l.kmh);
+                o.put("age", l.at > 0 ? System.currentTimeMillis() - l.at : -1);
+                o.put("n", l.lines);
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void setSpd(final boolean on) {
+            h.post(new Runnable() {
+                public void run() {
+                    if (spd == null) return;
+                    if (on) {
+                        boolean miss = false;
+                        for (String p : SpeedLink.needPerms())
+                            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) miss = true;
+                        if (miss) requestPermissions(SpeedLink.needPerms(), REQ_BT);
+                    }
+                    spd.setOn(on);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openBtSetting() {
+            h.post(new Runnable() { public void run() { openSettings(Settings.ACTION_BLUETOOTH_SETTINGS, false); } });
         }
 
         @JavascriptInterface
