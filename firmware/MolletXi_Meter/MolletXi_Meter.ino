@@ -29,6 +29,7 @@
     ・Bluetooth（2.5）スマホから「MolletXi-Meter」に Bluetooth（SPP）でつなぐと、USB と同じコマンドが使える。
     ・車速を流す（2.5.6）Bluetooth から kmhon が来たら、0.1 秒ごとに「@K 45.3」（km/h）を Bluetooth にだけ流す。
               マップ見る君のアプリが車速をもらうのに使う。kmhoff か、スマホが切れたら止める。kmhon・kmhoff は画面に出さない
+              （2.5.7）「@K 速さ パルスの数 最後のパルスの時刻us 今の時刻us 1kmのパルス数」にした。アプリが加速度と馬力を出すのに使う
               書き込む君の「Bluetooth で書き込む」で、USB を挿さずにファームを入れ替えられる（ota）。
               2.4 以前からの最初の 1 回だけは USB で書く
 
@@ -76,7 +77,7 @@
 #include "BluetoothSerial.h"
 #include "driver/twai.h"
 
-#define FW_VER "2.5.6"
+#define FW_VER "2.5.7"
 #define BT_NAME "MolletXi-Meter"
 
 // ---------------------------------------------------------------- ピン
@@ -863,8 +864,16 @@ void kmhStreamTick() {
   if ((int32_t)(ms - btMuteUntil) < 0) return;
   float k = (mode == M_RUN) ? kmhShown : sensorKmh();
   if (k < 0) k = 0;
-  char b[24];
-  int n = snprintf(b, sizeof b, "@K %.1f\n", k);
+  // パルスの数と、最後のパルスの時刻（2.5.7）。アプリはこれで距離と加速度を正確に出す
+  uint32_t c, tp;
+  noInterrupts();
+  c = spdCount;
+  tp = spdRing[(spdHead + RING - 1) % RING];
+  interrupts();
+  uint32_t tn = micros();
+  float ppk = 637.0f * cfg.ppr * 100.0f / (cfg.adj > 1.0f ? cfg.adj : 100.0f);   // 本当の 1km あたりのパルス
+  char b[72];
+  int n = snprintf(b, sizeof b, "@K %.1f %lu %lu %lu %.1f\n", k, (unsigned long)c, (unsigned long)tp, (unsigned long)tn, ppk);
   Con.flushBt();                                     // 書きかけの行と混ざらないように
   uint32_t t0 = millis();
   SerialBT.write((const uint8_t*)b, n);

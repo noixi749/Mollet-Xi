@@ -4,56 +4,89 @@
 <title>マップ見る君</title>
 <style>
 html,body{margin:0;height:100%;background:#0b0d10;color:#e8eaed;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#app{display:flex;height:100%;box-sizing:border-box;padding:6px;gap:8px}
-#left{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;gap:6px}
-#head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#top{position:absolute;left:6px;right:6px;top:5px;height:36px;display:flex;align-items:center;gap:5px}
 #st{font-size:12px;color:#8b939c;white-space:nowrap;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c0392b;margin-right:5px;vertical-align:middle}
-button{background:#1d232b;color:#e8eaed;border:1px solid #303844;border-radius:8px;font-size:14px;padding:7px 10px;font-family:inherit}
+button{background:#1d232b;color:#e8eaed;border:1px solid #303844;border-radius:8px;font-size:14px;padding:6px 9px;font-family:inherit;white-space:nowrap}
 button.on{background:#2b4a7a;border-color:#4b78bd}
 button.demo{background:#5a3d0a;border-color:#c98a1b}
-#tachoW{flex:1;position:relative;min-height:0}
-#tacho{position:absolute;left:0;top:0;width:100%;height:100%}
-#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.tile{background:#141a21;border:1px solid #232b35;border-radius:10px;padding:5px 8px 6px;min-width:0}
-.lb{font-size:11.5px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v{font-size:clamp(18px,min(5.4vh,3.6vw),38px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
-.u{font-size:.45em;font-weight:500;color:#8b939c;margin-left:2px}
-#mapW{position:relative;flex:none}
-#cv{position:absolute;left:0;top:0;width:100%;height:100%}
-#ov{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:5}
-#ov .card{background:#151a20;border:1px solid #303844;border-radius:12px;padding:14px 16px;max-width:520px;width:92%;max-height:92%;overflow:auto;font-size:14px;line-height:1.55}
-#ov h3{margin:0 0 8px;font-size:17px}
-#ov .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
-#ov input{width:70px;font-size:16px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px}
-#ov .hint{color:#8b939c;font-size:12.5px}
-#ov table{border-collapse:collapse;width:100%;margin:4px 0}
-#ov td{padding:2px 4px;border-bottom:1px solid #222a33}
+button.rec{background:#5a1a1a;border-color:#d0453a}
+#grid{position:absolute;left:6px;right:6px;top:46px;bottom:6px}
+#grid.ed{background-image:linear-gradient(#1b2028 1px,transparent 1px),linear-gradient(90deg,#1b2028 1px,transparent 1px)}
+.pn{position:absolute;box-sizing:border-box;min-width:0;min-height:0}
+.pn canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.tile{background:#141a21;border:1px solid #232b35;border-radius:10px;padding:4px 8px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.lb{font-size:12px;color:#8b939c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v{font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.u{font-size:.42em;font-weight:500;color:#8b939c;margin-left:3px}
+.ed .pn{outline:2px dashed #4b78bd;outline-offset:-2px;touch-action:none;background:rgba(43,74,122,.12);border-radius:10px}
+.ed .pn *{pointer-events:none}
+.pn .x,.pn .hd,.pn .nm{display:none}
+.ed .tile .nm{display:none!important}
+.ed .pn .x,.ed .pn .hd,.ed .pn .nm{display:flex;pointer-events:auto;position:absolute;z-index:3;align-items:center;justify-content:center}
+.ed .pn .x{right:3px;top:3px;width:30px;height:30px;border-radius:15px;background:#7a2b2b;color:#fff;font-size:18px}
+.ed .pn .hd{right:0;bottom:0;width:30px;height:30px;background:#4b78bd;border-radius:10px 0 10px 0;color:#fff;font-size:16px}
+.ed .pn .nm{left:6px;top:5px;font-size:13px;background:#0b0d10cc;padding:2px 6px;border-radius:6px;pointer-events:none}
+#edbar{position:absolute;left:6px;right:6px;top:5px;height:36px;display:none;align-items:center;gap:5px;background:#0b0d10;z-index:4}
+#edbar span{font-size:12px;color:#8cc4ff;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovl{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:5}
+.ovl .card{background:#151a20;border:1px solid #303844;border-radius:12px;padding:14px 16px;max-width:560px;width:92%;max-height:92%;overflow:auto;font-size:14px;line-height:1.55;box-sizing:border-box}
+.ovl .card.wide{max-width:980px;width:96%}
+.ovl h3{margin:0 0 8px;font-size:17px}
+.ovl .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.ovl input{width:70px;font-size:16px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px}
+.ovl input.note{width:140px;font-size:14px}
+.ovl .hint{color:#8b939c;font-size:12.5px}
+.ovl table{border-collapse:collapse;width:100%;margin:4px 0}
+.ovl td{padding:2px 4px;border-bottom:1px solid #222a33}
 #ov td:last-child{text-align:right;font-variant-numeric:tabular-nums}
-#ov b.sec{display:block;margin-top:12px}
-#ov .sub{margin-top:8px;font-size:13.5px;color:#c9ced4}
-#ov .now{font-variant-numeric:tabular-nums;color:#e8eaed}
-#msg{color:#f3c84b;min-height:1.2em}
+.ovl b.sec{display:block;margin-top:12px}
+.ovl .now{font-variant-numeric:tabular-nums;color:#e8eaed}
+.msg{color:#f3c84b;min-height:1.2em}
+#recCvW{position:relative;height:46vh;min-height:180px;margin:6px 0}
+#recCvW canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+#runs td{font-size:13px;vertical-align:middle;font-variant-numeric:tabular-nums}
+#runs .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle}
+#addList button{margin:4px}
 a{color:#8cc4ff}
-@media (orientation:portrait){#app{flex-direction:column}#left{flex:none}#tachoW{flex:none;height:30vh}}
 </style></head><body>
-<div id="app">
- <div id="left">
-  <div id="head">
-   <div id="st"><span id="dot"></span><span id="stt">つないでいます</span></div>
-   <button id="bDemo">デモ</button><button id="bMode">進角</button><button id="bFs">全画面</button><button id="bSet">設定</button>
-  </div>
-  <div id="tachoW"><canvas id="tacho"></canvas></div>
-  <div id="tiles">
-   <div class="tile"><div class="lb" id="lk">負圧</div><div class="v" id="vk">--<span class="u">kPa</span></div></div>
-   <div class="tile"><div class="lb" id="la">進角（仮）</div><div class="v" id="va">--<span class="u">°</span></div></div>
-   <div class="tile"><div class="lb" id="ls">車速</div><div class="v" id="vs">--<span class="u">km/h</span></div></div>
-   <div class="tile"><div class="lb">最大回転 rpm</div><div class="v" id="vm">--</div></div>
-  </div>
- </div>
- <div id="mapW"><canvas id="cv"></canvas></div>
+<div id="top">
+ <div id="st"><span id="dot"></span><span id="stt">つないでいます</span></div>
+ <button id="bDemo">デモ</button><button id="bMode">進角</button><button id="bRec">記録</button><button id="bLay">配置</button><button id="bFs">全画面</button><button id="bSet">設定</button>
 </div>
-<div id="ov"><div class="card">
+<div id="edbar"><span>ドラッグで動かす・右下の角で大きさ・×で消す</span><button id="eAdd">追加</button><button id="eP1">いつもの</button><button id="eP2">パワー</button><button id="eDone" class="on">終わる</button></div>
+<div id="grid"></div>
+
+<div id="addOv" class="ovl"><div class="card">
+ <h3>部品を足す</h3>
+ <div class="hint">押すと空いている所に置く。あとはドラッグで動かす。</div>
+ <div id="addList"></div>
+ <div class="row"><button id="addClose">閉じる</button></div>
+</div></div>
+
+<div id="recOv" class="ovl"><div class="card wide">
+ <h3>記録（全開加速・馬力）</h3>
+ <div class="hint">負圧が <span id="rWotT">90</span> kPa 以上（全開）になると自動で記録して、離したら 1 本にまとめる。実線が馬力（PS）、点線がトルク（N·m・エンジンの軸で、AT の損失こみ）。進角を変えて同じ所で踏めば、どっちが伸びるか比べられる。</div>
+ <div id="recCvW"><canvas id="recCv"></canvas></div>
+ <div class="row"><button id="rAuto">自動で記録：入</button><span class="now" id="rNow"></span></div>
+ <table id="runs"></table>
+ <b class="sec">惰性で抵抗を測る</b>
+ <div class="hint">平らでまっすぐな所で、80 km/h くらいから N に入れてアクセルもブレーキも離す。「測る」を押してから N にして、20 km/h まで落ちたら自動で終わる。これで転がり抵抗と空気抵抗が分かって、馬力の数字が正確になる。</div>
+ <div class="row"><button id="cdGo">測る</button><span class="now" id="cdSt">-</span></div>
+ <b class="sec">計算に使う数字</b>
+ <table>
+  <tr><td>車重（人も入れて）</td><td><input id="pM" type="number" step="10"> kg</td></tr>
+  <tr><td>回る部品の分</td><td><input id="pRot" type="number" step="1"> %（AT なら 8 くらい）</td></tr>
+  <tr><td>全開とみなす負圧</td><td><input id="pWot" type="number" step="1"> kPa 以上</td></tr>
+  <tr><td>転がり抵抗</td><td><span class="now" id="pA">-</span></td></tr>
+  <tr><td>空気抵抗（CdA）</td><td><span class="now" id="pB">-</span></td></tr>
+ </table>
+ <div class="row"><button id="pSave">数字を入れる</button><button id="pRes">抵抗を最初の値に戻す</button><button id="dRst">距離を 0 にする</button></div>
+ <div class="msg" id="rMsg"></div>
+ <div class="row"><button id="recClose">閉じる</button></div>
+</div></div>
+
+<div id="ov" class="ovl"><div class="card">
  <h3>設定・情報</h3>
  <table>
   <tr><td>アプリ</td><td id="iA">-</td></tr>
@@ -77,7 +110,7 @@ a{color:#8cc4ff}
  <div id="msW" style="display:none"><textarea id="msT" style="width:100%;box-sizing:border-box;height:80px;font-size:13px;background:#0b0d10;color:#e8eaed;border:1px solid #303844;border-radius:6px;padding:5px" placeholder="吸い取りくんの「コピー」を長押しで貼る"></textarea>
  <div class="row"><button id="bMsOk">入れる</button><button id="bMsNo">やめる</button></div></div>
  <b class="sec">車速（メーター変換器から Bluetooth）</b>
- <div class="hint">メーター変換器（ファーム 2.5.6 から）に Bluetooth でつないで車速をもらう。配線はいらない。「マップ」を押して「車速」にすると、マスごとの平均車速が出る（2 km/h より遅い時は数えない）。書き込む君で Bluetooth 書き込みをする時は「切」にする。</div>
+ <div class="hint">メーター変換器に Bluetooth でつないで車速をもらう。配線はいらない。馬力・加速・距離はファーム 2.5.7 から。「進角」ボタンで「車速」にすると、マスごとの平均車速が出る（2 km/h より遅い時は数えない）。書き込む君で Bluetooth 書き込みをする時は「切」にする。</div>
  <div class="row"><button id="sOn">車速：切</button><span class="now" id="sSt">-</span></div>
  <div class="row"><button id="sBt">スマホの Bluetooth 設定</button><button id="sRst">車速のマスを消す</button></div>
  <b class="sec">滞在を消す</b>
@@ -90,10 +123,10 @@ a{color:#8cc4ff}
   <table id="aTab"></table>
   <div class="hint">Wi-Fi は、スマホの設定で一度「MapMiru-L500V」（パスワード molletxi）につないで保存しておく（自動でつながるようになる）。「インターネットに接続していません」と出たら「このまま接続」。画面ロックは「なし」にしておくと確実。</div>
  </div>
- <div id="msg"></div>
+ <div class="msg" id="msg"></div>
  <div class="row"><button id="bFw">ファームを更新</button><button id="bConn">Wi-Fi をつなぎ直す</button><button id="bClose">閉じる</button></div>
  <div class="hint" id="fwHint">先にネットのつながる所で、書き込みページから <b>MolletXi_MapMon.bin</b>（merged じゃないほう）をスマホに落としておく。押すとファイルを選ぶ画面になる。</div>
- <div class="hint">マップの数字は SHIRATAKI 4スト版の最初のマップ（仮の値）。今の点火は純正のままで、この箱は見ているだけ。「デモ」を押すと、箱が無くても走っているつもりで動く。</div>
+ <div class="hint">マップの数字は SHIRATAKI 4スト版の最初のマップ（仮の値）。今の点火は純正のままで、この箱は見ているだけ。「デモ」を押すと、箱が無くても走っているつもりで動く。画面の部品は「配置」で動かせる。</div>
 </div></div>
 <script>
 (function(){
@@ -102,27 +135,18 @@ var YEL=6000, RED=6900, TMAX=8000;
 var RA=[600,800,1000,1500,2000,2500,3000,3500,4000,5000,6000,7500];
 var KA=[25,35,45,55,65,75,85,100];
 var M=null, H=null, HT=0, mode=0; // 0=進角 1=滞在 2=車速
-var cur={r:0,k:100,s:0,w:null,ok:false}, disp={x:-1,y:-1}, trail=[], lastOk=0, dirty=true, info={};
+var MODEN=['進角','滞在','車速'];
+var cur={r:0,k:100,s:0,ok:false}, disp={x:-1,y:-1}, trail=[], lastOk=0, dirty=true, info={};
 var demo=false, dm=null, realM=null;
 var $=function(i){return document.getElementById(i)};
-var cv=$('cv'), ctx=cv.getContext('2d'), tc=$('tacho'), tx=tc.getContext('2d');
-var MODEN=['進角','滞在','車速'];
-
-// ---- 車速（メーター変換器から Bluetooth・アプリだけ） ----
-// マスごとに [車速×秒の合計, 秒] を持つ。平均＝合計÷秒。2 km/h より遅い時は数えない（D で止まっている時など）
-var spd={on:false,st:'off',v:0,ok:false,n:0}, VR=null, vDirty=false, vLast=0;
-function vNew(){var a=[];for(var i=0;i<RA.length;i++){var r=[];for(var j=0;j<KA.length;j++)r.push([0,0]);a.push(r);}return a;}
-function vLoad(){try{var o=JSON.parse(localStorage.getItem('mmV')||'null');if(o&&o.v&&o.v.length===RA.length&&o.v[0].length===KA.length)return o.v;}catch(e){}return vNew();}
-function vSave(){try{localStorage.setItem('mmV',JSON.stringify({v:VR}));}catch(e){}}
-function vAdd(A,r,k,v,dt){if(!A||r<=0||v<2||dt<=0||dt>0.5)return false;var i=near(RA,r),j=near(KA,k);if(!A[i]||!A[i][j])return false;A[i][j][0]+=v*dt;A[i][j][1]+=dt;return true;}
-function vCur(){return demo&&dm?dm.V:VR;}
-function spdCol(t){return 'hsl('+(170-145*t)+',60%,'+(26+12*t)+'%)';}
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function cp(a){return JSON.parse(JSON.stringify(a));}
 
 // 箱から読めない時のマップ（ファームの最初のマップと同じ式）
 function defMap(){var wot=[10,10,10,14,18,21,24,26,27,28,28,28],vac=[15,15,15,12,8,4,0,0],m=[];
  for(var r=0;r<12;r++){var f=RA[r]<=1000?0:(RA[r]<2000?0.5:1);m.push([]);for(var l=0;l<8;l++){var d=Math.min(42,wot[r]+vac[l]*f);m[r].push(Math.round(d*2)/2);}}return m;}
-
-// 軸の上の位置（マスの番号、小数）。はしは半マスまで
 function fidx(ax,v){var n=ax.length;
  if(v<=ax[0])return Math.max(-0.5,(v-ax[0])/(ax[1]-ax[0]));
  if(v>=ax[n-1])return Math.min(n-0.5,n-1+(v-ax[n-1])/(ax[n-1]-ax[n-2]));
@@ -132,55 +156,119 @@ function adv(r,k){if(!M)return null;var a=seg(RA,r),b=seg(KA,k),i=a[0],fr=a[1],j
  var t=M[i][j]*(1-fl)+M[i][j+1]*fl,u=M[i+1][j]*(1-fl)+M[i+1][j+1]*fl;return t*(1-fr)+u*fr;}
 function near(ax,v){var b=0,bd=1e9;for(var i=0;i<ax.length;i++){var d=Math.abs(ax[i]-v);if(d<bd){bd=d;b=i;}}return b;}
 function rl(r){return r>=1000?(r%1000?(r/1000).toFixed(1):(r/1000))+'k':String(r);}
-
-// ---- 大きさ：右のマップは正方形 ----
-var S=0;
-function size(){var W=window.innerWidth,Hh=window.innerHeight,mw=$('mapW');
- if(W>=Hh){S=Math.floor(Math.min(Hh-12,W*0.62));}else{S=Math.floor(Math.min(W-12,Hh*0.56));}
- mw.style.width=S+'px';mw.style.height=S+'px';fit(cv);fit(tc);trail=[];disp.x=-1;dirty=true;drawTacho();}
 function fit(c){var w=c.clientWidth,h=c.clientHeight,d=window.devicePixelRatio||1;
  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
  c.getContext('2d').setTransform(d,0,0,d,0,0);}
 
-// ---- タコ ----
-var A0=Math.PI*0.75, A1=Math.PI*2.25; // 左下から右下まで 270°
+// ================= 画面の部品と配置 =================
+// 12×12 のマスに部品を置く。横向きと縦向きで別々に覚える
+var GC=12, GR=12;
+var PT={
+ tacho:{n:'タコ',cv:1,mw:3,mh:3},map:{n:'マップ',cv:1,mw:3,mh:3},curve:{n:'馬力カーブ',cv:1,mw:3,mh:3},trend:{n:'流れ（30 秒）',cv:1,mw:3,mh:2},
+ rpm:{n:'回転',u:'rpm'},kpa:{n:'負圧',u:'kPa'},adv:{n:'進角',u:'°'},spd:{n:'車速',u:'km/h'},mr:{n:'最大回転',u:'rpm'},
+ ps:{n:'馬力',u:'PS'},tq:{n:'トルク',u:'N·m'},g:{n:'加速',u:'G'},dist:{n:'距離',u:'km'}};
+var PRESET={
+ p1:{land:[{id:'tacho',x:0,y:0,w:6,h:6},{id:'kpa',x:0,y:6,w:3,h:3},{id:'adv',x:3,y:6,w:3,h:3},{id:'spd',x:0,y:9,w:3,h:3},{id:'mr',x:3,y:9,w:3,h:3},{id:'map',x:6,y:0,w:6,h:12}],
+     port:[{id:'tacho',x:0,y:0,w:6,h:4},{id:'kpa',x:6,y:0,w:6,h:2},{id:'spd',x:6,y:2,w:6,h:2},{id:'map',x:0,y:4,w:12,h:6},{id:'adv',x:0,y:10,w:4,h:2},{id:'mr',x:4,y:10,w:4,h:2},{id:'ps',x:8,y:10,w:4,h:2}]},
+ p2:{land:[{id:'tacho',x:0,y:0,w:4,h:6},{id:'ps',x:4,y:0,w:2,h:3},{id:'tq',x:4,y:3,w:2,h:3},{id:'spd',x:0,y:6,w:2,h:3},{id:'g',x:2,y:6,w:2,h:3},{id:'kpa',x:0,y:9,w:2,h:3},{id:'adv',x:2,y:9,w:2,h:3},{id:'trend',x:4,y:6,w:2,h:6},{id:'curve',x:6,y:0,w:6,h:12}],
+     port:[{id:'tacho',x:0,y:0,w:6,h:4},{id:'ps',x:6,y:0,w:3,h:2},{id:'tq',x:9,y:0,w:3,h:2},{id:'spd',x:6,y:2,w:3,h:2},{id:'g',x:9,y:2,w:3,h:2},{id:'curve',x:0,y:4,w:12,h:5},{id:'trend',x:0,y:9,w:12,h:3}]}};
+var LAY=lsGet('mmLay',null)||{land:cp(PRESET.p1.land),port:cp(PRESET.p1.port)};
+function ori(){return window.innerWidth>=window.innerHeight?'land':'port';}
+function items(){var o=ori();if(!LAY[o])LAY[o]=cp(PRESET.p1[o]);return LAY[o];}
+function saveLay(){lsSet('mmLay',LAY);}
+var grid=$('grid'), PN={}, edit=false, builtFor='';
+function buildPanels(){
+ grid.innerHTML='';PN={};builtFor=ori();
+ items().forEach(function(it){var t=PT[it.id];if(!t)return;var d=document.createElement('div');d.className='pn';d.dataset.id=it.id;
+  if(t.cv){var c=document.createElement('canvas');d.appendChild(c);PN[it.id]={el:d,c:c};}
+  else{d.className='pn tile';d.innerHTML='<div class="lb" id="l_'+it.id+'">'+t.n+'</div><div class="v" id="v_'+it.id+'">--<span class="u">'+t.u+'</span></div>';PN[it.id]={el:d};}
+  d.insertAdjacentHTML('beforeend','<div class="nm">'+t.n+'</div><div class="x" data-a="x">×</div><div class="hd" data-a="hd">⇲</div>');
+  grid.appendChild(d);});
+ placePanels();show();
+}
+function cellW(){return grid.clientWidth/GC;} function cellH(){return grid.clientHeight/GR;}
+function placePanels(){var cw=cellW(),ch=cellH(),g=3;
+ items().forEach(function(it){var p=PN[it.id];if(!p)return;var s=p.el.style;
+  s.left=(it.x*cw+g)+'px';s.top=(it.y*ch+g)+'px';s.width=(it.w*cw-2*g)+'px';s.height=(it.h*ch-2*g)+'px';
+  if(!p.c){var w=it.w*cw-2*g,h=it.h*ch-2*g,v=p.el.querySelector('.v');v.style.fontSize=Math.max(14,Math.min(h*0.5,w*0.2,64))+'px';}});
+ grid.style.backgroundSize=cw+'px '+ch+'px';
+ for(var k in PN)if(PN[k].c)fit(PN[k].c);
+ trail=[];disp.x=-1;dirty=true;drawTacho();drawSlow();}
+function size(){if(builtFor!==ori())buildPanels();else placePanels();}
+
+// 配置を変える
+function setEdit(on){edit=on;grid.className=on?'ed':'';$('edbar').style.display=on?'flex':'none';$('top').style.visibility=on?'hidden':'visible';if(!on)saveLay();}
+var drag=null;
+grid.addEventListener('pointerdown',function(e){if(!edit)return;var pn=e.target.closest?e.target.closest('.pn'):null;if(!pn)return;
+ var id=pn.dataset.id,list=items(),it=null;for(var i=0;i<list.length;i++)if(list[i].id===id)it=list[i];if(!it)return;
+ var a=e.target.getAttribute('data-a');
+ if(a==='x'){list.splice(list.indexOf(it),1);saveLay();buildPanels();e.preventDefault();return;}
+ drag={it:it,size:a==='hd',sx:e.clientX,sy:e.clientY,ox:it.x,oy:it.y,ow:it.w,oh:it.h};
+ try{grid.setPointerCapture(e.pointerId);}catch(er){}
+ list.splice(list.indexOf(it),1);list.push(it);grid.appendChild(pn);e.preventDefault();});
+grid.addEventListener('pointermove',function(e){if(!drag)return;var it=drag.it,t=PT[it.id],dx=Math.round((e.clientX-drag.sx)/cellW()),dy=Math.round((e.clientY-drag.sy)/cellH());
+ var mw=t.mw||2,mh=t.mh||2;
+ if(drag.size){it.w=clamp(drag.ow+dx,mw,GC-it.x);it.h=clamp(drag.oh+dy,mh,GR-it.y);}
+ else{it.x=clamp(drag.ox+dx,0,GC-it.w);it.y=clamp(drag.oy+dy,0,GR-it.h);}
+ placePanels();});
+function endDrag(){if(drag){drag=null;saveLay();}}
+grid.addEventListener('pointerup',endDrag);grid.addEventListener('pointercancel',endDrag);
+function freeSpot(w,h){var list=items();for(var y=0;y<=GR-h;y++)for(var x=0;x<=GC-w;x++){var ok=true;
+  for(var i=0;i<list.length&&ok;i++){var o=list[i];if(x<o.x+o.w&&x+w>o.x&&y<o.y+o.h&&y+h>o.y)ok=false;}if(ok)return[x,y];}return null;}
+$('bLay').onclick=function(){setEdit(true);};
+$('eDone').onclick=function(){setEdit(false);};
+$('eP1').onclick=function(){LAY[ori()]=cp(PRESET.p1[ori()]);saveLay();buildPanels();};
+$('eP2').onclick=function(){LAY[ori()]=cp(PRESET.p2[ori()]);saveLay();buildPanels();};
+$('eAdd').onclick=function(){var have={};items().forEach(function(i){have[i.id]=1;});var h='';
+ for(var k in PT)if(!have[k])h+='<button data-p="'+k+'">'+PT[k].n+'</button>';
+ $('addList').innerHTML=h||'<div class="hint">全部出ています</div>';$('addOv').style.display='flex';};
+$('addList').onclick=function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-p');if(!k)return;var t=PT[k],sz=t.cv?[[6,6],[4,4],[3,3]]:[[3,3],[2,2]],p=null,w=0,h=0;
+ for(var i=0;i<sz.length&&!p;i++){w=sz[i][0];h=sz[i][1];p=freeSpot(w,h);}
+ if(!p)p=[0,0];
+ items().push({id:k,x:p[0],y:p[1],w:w,h:h});saveLay();buildPanels();$('addOv').style.display='none';};
+$('addClose').onclick=function(){$('addOv').style.display='none';};
+
+// ================= タコ =================
+var A0=Math.PI*0.75, A1=Math.PI*2.25;
 function ang(r){return A0+(A1-A0)*Math.max(0,Math.min(1,r/TMAX));}
-function drawTacho(){
+function drawTacho(){var p=PN.tacho;if(!p)return;var tc=p.c,tx=tc.getContext('2d');
  var w=tc.clientWidth,h=tc.clientHeight;tx.clearRect(0,0,w,h);if(w<20||h<20)return;
- // 270° の弧：横は 2R、縦は R×1.71。線の太さぶんも入るように
  var R=Math.min((w-10)/2.14,(h-10)/1.85),lw=Math.max(8,R*0.13);
  if(R<20)return;
  var cx0=w/2,cy0=5+lw/2+R+Math.max(0,(h-10-R*1.71-lw)/2);
  tx.lineCap='butt';
- // 地
  tx.lineWidth=lw;tx.strokeStyle='#232a33';tx.beginPath();tx.arc(cx0,cy0,R,A0,A1);tx.stroke();
  tx.strokeStyle='rgba(240,200,40,.35)';tx.beginPath();tx.arc(cx0,cy0,R,ang(YEL),ang(RED));tx.stroke();
  tx.strokeStyle='rgba(230,50,42,.45)';tx.beginPath();tx.arc(cx0,cy0,R,ang(RED),A1);tx.stroke();
- // 今
  var r=cur.ok?Math.min(cur.r,TMAX):0;
  if(r>0){tx.strokeStyle=r>=RED?'#e6322a':r>=YEL?'#f0c828':'#3cbe5a';tx.beginPath();tx.arc(cx0,cy0,R,A0,ang(r));tx.stroke();}
- // 目盛り
  tx.fillStyle='#8b939c';tx.textAlign='center';tx.textBaseline='middle';
  var fs=Math.max(10,Math.round(R*0.12));tx.font='600 '+fs+'px sans-serif';
  for(var k=0;k<=TMAX;k+=500){var a=ang(k),big=k%1000===0,r1=R-lw/2-2,r2=r1-(big?R*0.1:R*0.05);
   tx.strokeStyle=k>=RED?'#e6322a':k>=YEL?'#f0c828':'#59626b';tx.lineWidth=big?2.5:1.5;
   tx.beginPath();tx.moveTo(cx0+Math.cos(a)*r1,cy0+Math.sin(a)*r1);tx.lineTo(cx0+Math.cos(a)*r2,cy0+Math.sin(a)*r2);tx.stroke();
   if(big){var r3=r2-fs*0.85;tx.fillText(String(k/1000),cx0+Math.cos(a)*r3,cy0+Math.sin(a)*r3);}}
- // 数字
- var big=Math.round(R*0.46);tx.fillStyle=r>=RED?'#ff6a5e':'#e8eaed';tx.font='700 '+big+'px sans-serif';
+ var bg=Math.round(R*0.46);tx.fillStyle=r>=RED?'#ff6a5e':'#e8eaed';tx.font='700 '+bg+'px sans-serif';
  tx.fillText(cur.ok?String(cur.r>0?Math.round(cur.r/10)*10:0):'----',cx0,cy0+R*0.02);
  tx.fillStyle='#8b939c';tx.font=Math.max(10,Math.round(R*0.12))+'px sans-serif';tx.fillText('rpm  ×1000',cx0,cy0+R*0.4);
 }
 
-// ---- マップ ----
+// ================= マップ =================
+var spd={on:false,st:'off',v:0,ok:false,n:0}, VR=null, vDirty=false;
+function vNew(){var a=[];for(var i=0;i<RA.length;i++){var r=[];for(var j=0;j<KA.length;j++)r.push([0,0]);a.push(r);}return a;}
+function vLoad(){var o=lsGet('mmV',null);if(o&&o.v&&o.v.length===RA.length&&o.v[0].length===KA.length)return o.v;return vNew();}
+function vSave(){lsSet('mmV',{v:VR});}
+function vAdd(A,r,k,v,dt){if(!A||r<=0||v<2||dt<=0||dt>0.5)return false;var i=near(RA,r),j=near(KA,k);if(!A[i]||!A[i][j])return false;A[i][j][0]+=v*dt;A[i][j][1]+=dt;return true;}
+function vCur(){return demo&&dm?dm.V:VR;}
+function spdCol(t){return 'hsl('+(170-145*t)+',60%,'+(26+12*t)+'%)';}
 var L={};
-function layout(){var w=cv.clientWidth,h=cv.clientHeight;var ml=Math.max(36,w*0.08),mb=Math.max(16,h*0.045),mt=2,mr=2;
- L={w:w,h:h,ml:ml,mt:mt,mb:mb,cw:(w-ml-mr)/12,ch:(h-mt-mb)/8};}
+function layout(){var c=PN.map?PN.map.c:null;if(!c)return false;var w=c.clientWidth,h=c.clientHeight;var ml=Math.max(36,w*0.08),mb=Math.max(16,h*0.045),mt=2,mr=2;
+ L={w:w,h:h,ml:ml,mt:mt,mb:mb,cw:(w-ml-mr)/12,ch:(h-mt-mb)/8};return true;}
 function cx(fi){return L.ml+(fi+0.5)*L.cw}
-function cy(fl){return L.mt+(7-fl+0.5)*L.ch} // 上が 100kPa（全開）
+function cy(fl){return L.mt+(7-fl+0.5)*L.ch}
 function hsl(t){var h=220-220*t;return 'hsl('+h+',62%,'+(30+8*t)+'%)';}
 function draw(){
- layout();var w=L.w,h=L.h,cw=L.cw,ch=L.ch;
+ if(!layout())return;var ctx=PN.map.c.getContext('2d');var w=L.w,h=L.h,cw=L.cw,ch=L.ch;
  ctx.clearRect(0,0,w,h);
  if(!M){ctx.fillStyle='#8b939c';ctx.font='16px sans-serif';ctx.textAlign='left';ctx.fillText('マップを読んでいます…',14,30);return;}
  var mn=99,mx=-99,i,j;for(i=0;i<12;i++)for(j=0;j<8;j++){mn=Math.min(mn,M[i][j]);mx=Math.max(mx,M[i][j]);}
@@ -198,7 +286,6 @@ function draw(){
   ctx.fillRect(x+0.5,y+0.5,cw-1,ch-1);
   if(txt!==''){ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='600 '+fs+'px sans-serif';ctx.fillText(txt,x+cw/2,y+ch/2+1);}
  }
- // 軸
  ctx.fillStyle='#8b939c';var af=Math.max(9,Math.min(12,cw*0.34));ctx.font=af+'px sans-serif';
  for(i=0;i<12;i++)ctx.fillText(rl(RA[i]),L.ml+i*cw+cw/2,h-L.mb/2);
  ctx.textAlign='right';for(j=0;j<8;j++)ctx.fillText(String(KA[j]),L.ml-3,L.mt+(7-j)*ch+ch/2);
@@ -206,45 +293,198 @@ function draw(){
  if(mode===2){var any=false;if(VA)for(i=0;i<VA.length&&!any;i++)for(j=0;j<VA[i].length;j++)if(VA[i][j][1]>=0.3){any=true;break;}
   if(!any){ctx.fillStyle='rgba(232,234,237,.85)';ctx.font=Math.max(12,Math.min(16,cw*0.5))+'px sans-serif';ctx.textAlign='center';
    ctx.fillText(spd.ok||demo?'走ると、マスごとの平均車速が出ます':'車速が来ていません（設定 → 車速）',L.ml+6*cw,L.mt+4*ch);}}
- // 今の場所
  if(cur.ok&&cur.r>0){
   var ni=near(RA,cur.r),nj=near(KA,cur.k);
   ctx.strokeStyle='#ffd23a';ctx.lineWidth=3;ctx.strokeRect(L.ml+ni*cw+1.5,L.mt+(7-nj)*ch+1.5,cw-3,ch-3);
   if(trail.length>1){ctx.lineCap='round';ctx.lineJoin='round';
    for(var t=1;t<trail.length;t++){ctx.strokeStyle='rgba(255,255,255,'+(t/trail.length*0.55)+')';ctx.lineWidth=1+3*t/trail.length;
     ctx.beginPath();ctx.moveTo(trail[t-1][0],trail[t-1][1]);ctx.lineTo(trail[t][0],trail[t][1]);ctx.stroke();}}
-  ctx.beginPath();ctx.arc(disp.x,disp.y,Math.max(6,Math.min(cw,ch)*0.24),0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#000';ctx.stroke();
+  if(disp.x>=0){ctx.beginPath();ctx.arc(disp.x,disp.y,Math.max(6,Math.min(cw,ch)*0.24),0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#000';ctx.stroke();}
  }
 }
+function pushTrail(){if(cur.r>0&&M&&layout()){trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.s?cur.k:100))]);if(trail.length>30)trail.shift();}else if(cur.r<=0)trail=[];}
 function frame(){
  if(demo)demoStep();
- if(M&&cur.ok&&cur.r>0){layout();var tx0=cx(fidx(RA,cur.r)),ty0=cy(fidx(KA,cur.k));
+ if(M&&cur.ok&&cur.r>0&&layout()){var tx0=cx(fidx(RA,cur.r)),ty0=cy(fidx(KA,cur.s?cur.k:100));
   if(disp.x<0){disp.x=tx0;disp.y=ty0;}
   var dx=tx0-disp.x,dy=ty0-disp.y;if(Math.abs(dx)>0.3||Math.abs(dy)>0.3){disp.x+=dx*0.35;disp.y+=dy*0.35;dirty=true;}}
  if(dirty){dirty=false;draw();}
  requestAnimationFrame(frame);
 }
 
-// ---- 数字 ----
+// ================= 速さ・加速度・馬力 =================
+// メーター変換器（2.5.7）が送るパルスの数と時刻から、距離の点（時刻 ms, 距離 m）を作る。
+// 直近 1.2 秒の点に 2 次式を当てはめて、その真ん中の時刻の速さと加速度を出す（0.6 秒おくれる）
+var PHD={m:750,rot:8,wot:90,A:null,B:null};
+var PH=lsGet('mmPh',null)||cp(PHD);
+function resA(){return PH.A!=null?PH.A:0.015*PH.m*9.81;}
+function resB(){return PH.B!=null?PH.B:0.36;}
+function mEff(){return PH.m*(1+PH.rot/100);}
+var KP=[], lastC=null, intD=0, intT=0;
+var dyn={v:0,a:0,ps:0,tq:0,t:0};
+var DIST=lsGet('mmDist',0)||0, distDirty=false;
+function addPt(t,d){
+ if(KP.length){var l=KP[KP.length-1];if(d<l.d-1){KP=[];}else if(d<=l.d)return;
+  else{var dd=d-l.d;if(dd<200){DIST+=dd;distDirty=true;}}}
+ KP.push({t:t,d:d});while(KP.length>2&&t-KP[0].t>3000)KP.shift();}
+function solve3(A,b){var m=[[A[0][0],A[0][1],A[0][2],b[0]],[A[1][0],A[1][1],A[1][2],b[1]],[A[2][0],A[2][1],A[2][2],b[2]]];
+ for(var c=0;c<3;c++){var p=c;for(var r=c+1;r<3;r++)if(Math.abs(m[r][c])>Math.abs(m[p][c]))p=r;var t=m[c];m[c]=m[p];m[p]=t;if(Math.abs(m[c][c])<1e-12)return null;
+  for(r=0;r<3;r++)if(r!==c){var f=m[r][c]/m[c][c];for(var k=c;k<4;k++)m[r][k]-=f*m[c][k];}}
+ return[m[0][3]/m[0][0],m[1][3]/m[1][1],m[2][3]/m[2][2]];}
+// 今の速さ（m/s）と加速度（m/s²）。その時刻 dyn.t は 0.6 秒前
+function fitNow(now){
+ dyn.t=now-600;
+ if(!KP.length||now-KP[KP.length-1].t>1500){dyn.v=0;dyn.a=0;return;}
+ var t1=KP[KP.length-1].t,pts=[],i;for(i=0;i<KP.length;i++)if(KP[i].t>=t1-1200)pts.push(KP[i]);
+ if(pts.length<4){var n=pts.length;dyn.v=n>=2?(pts[n-1].d-pts[0].d)/(Math.max(1,pts[n-1].t-pts[0].t)/1000):0;dyn.a=0;return;}
+ var tc=t1-600,S=[[0,0,0],[0,0,0],[0,0,0]],b=[0,0,0],d0=pts[0].d;
+ for(i=0;i<pts.length;i++){var x=(pts[i].t-tc)/1000,y=pts[i].d-d0,p=[1,x,x*x];
+  for(var r=0;r<3;r++){b[r]+=p[r]*y;for(var c=0;c<3;c++)S[r][c]+=p[r]*p[c];}}
+ var q=solve3(S,b);if(!q)return;
+ var v=q[1],a=2*q[2];
+ // 次のパルスが遅れている（止まりかけ）時は、そこまでの平均の速さより上にしない
+ if(now-t1>400){var vg=(pts[pts.length-1].d-pts[0].d)/((now-pts[0].t)/1000);if(vg<v)v=vg;}
+ dyn.t=tc;dyn.v=Math.max(0,v);dyn.a=a;}
+function power(v,a){return (mEff()*a+resA()+resB()*v*v)*v;}  // タイヤでの W
+function calcDyn(){var v=dyn.v;
+ if(v<1.5){dyn.ps=0;dyn.tq=0;return;}
+ var P=power(v,dyn.a);dyn.ps=P/735.5;var r=rAt(dyn.t);dyn.tq=r>500?P/(2*Math.PI*r/60):0;}
+// 回転・負圧の少し前の値（0.6 秒おくれの速さと合わせる）
+var HIS=[];
+function hisPush(t){HIS.push([t,cur.ok?cur.r:0,cur.s?cur.k:100]);while(HIS.length&&t-HIS[0][0]>4000)HIS.shift();}
+function hisAt(t,k){if(!HIS.length)return k===1?cur.r:cur.k;
+ for(var i=HIS.length-1;i>=0;i--)if(HIS[i][0]<=t){var a=HIS[i],b=HIS[i+1];if(!b)return a[k];var f=(t-a[0])/((b[0]-a[0])||1);return a[k]+(b[k]-a[k])*f;}
+ return HIS[0][k];}
+function rAt(t){return hisAt(t,1);} function kAt(t){return hisAt(t,2);}
+
+// メーター変換器からの行を取り込む：[受けた時刻, 速さ, パルス数, パルス時刻us, 今us, 1kmのパルス数]
+function takeSpd(){if(!MM||!MM.spdTake)return;var arr;try{arr=JSON.parse(MM.spdTake());}catch(e){return;}
+ for(var i=0;i<arr.length;i++){var s=arr[i];
+  if(s.length>=6&&s[5]>0){var c=s[2];if(lastC!==null&&c===lastC)continue;
+   if(lastC!==null&&c<lastC){KP=[];}lastC=c;
+   var lag=((s[4]-s[3])%4294967296+4294967296)%4294967296/1000;if(lag>5000)lag=0;
+   addPt(s[0]-lag,c*1000/s[5]);}
+  else{ // 古いファーム：速さを足して距離にする（加速度は荒い）
+   if(intT){var dt=(s[0]-intT)/1000;if(dt>0&&dt<1)intD+=s[1]/3.6*dt;}intT=s[0];if(s[1]>0)addPt(s[0],intD);}}}
+
+// ================= 全開加速の記録 =================
+var RUNS=lsGet('mmRuns',[])||[], REC={auto:lsGet('mmRecAuto',true)!==false,cur:null,pre:[]};
+var COL=['#4fc3f7','#ffb74d','#81c784','#e57373','#ba68c8','#fff176','#4db6ac','#f06292'];
+var CD=null;
+function sampleNow(){return{t:dyn.t,v:dyn.v,a:dyn.a,r:rAt(dyn.t),k:kAt(dyn.t)};}
+function recTick(){var s=sampleNow(),wot=(cur.ok||demo)&&s.k>=PH.wot&&s.r>1200;
+ REC.pre.push(s);while(REC.pre.length&&s.t-REC.pre[0].t>3000)REC.pre.shift();
+ var R=REC.cur;
+ if(!R){if(REC.auto&&wot&&!CD){REC.cur={t0:s.t,s:REC.pre.filter(function(q){return q.t>=s.t-1500;}),endT:0,st:s.v<1};}return;}
+ R.s.push(s);
+ if(!wot){if(!R.endT)R.endT=s.t;if(s.t-R.endT>400){finishRun();return;}}else R.endT=0;
+ if(s.t-R.t0>40000)finishRun();}
+function curveOf(ss){var B={};
+ for(var i=0;i<ss.length;i++){var q=ss[i];if(q.k<PH.wot||q.v<1.5||q.r<800)continue;var P=power(q.v,q.a),b=Math.round(q.r/250)*250;
+  if(!B[b])B[b]={r:b,ps:0,tq:0,n:0};B[b].ps+=P/735.5;B[b].tq+=P/(2*Math.PI*q.r/60);B[b].n++;}
+ var a=[];for(var k in B)if(B[k].n>=2)a.push({r:B[k].r,ps:B[k].ps/B[k].n,tq:B[k].tq/B[k].n});a.sort(function(x,y){return x.r-y.r;});
+ return a.map(function(p,i){var n=0,ps=0,tq=0;for(var j=i-1;j<=i+1;j++)if(a[j]&&Math.abs(a[j].r-p.r)<=250){ps+=a[j].ps;tq+=a[j].tq;n++;}return{r:p.r,ps:ps/n,tq:tq/n};});}
+function crossT(ss,v){for(var i=1;i<ss.length;i++)if(ss[i-1].v<v&&ss[i].v>=v){var f=(v-ss[i-1].v)/((ss[i].v-ss[i-1].v)||1);return ss[i-1].t+(ss[i].t-ss[i-1].t)*f;}return null;}
+function timesOf(ss,st){var o={};
+ if(st){var t0=null;for(var i=0;i<ss.length;i++)if(ss[i].v>0.3){t0=ss[i].t;break;}var t60=crossT(ss,60/3.6);if(t0!=null&&t60!=null&&t60>t0)o.t060=+((t60-t0)/1000).toFixed(2);}
+ var a=crossT(ss,40/3.6),b=crossT(ss,80/3.6);if(a!=null&&b!=null&&b>a)o.t4080=+((b-a)/1000).toFixed(2);return o;}
+function finishRun(){var R=REC.cur;REC.cur=null;if(!R)return;
+ var ss=R.s;while(ss.length&&ss[ss.length-1].k<PH.wot)ss.pop();
+ if(ss.length<10)return;var w0=null;for(var i=0;i<ss.length;i++)if(ss[i].k>=PH.wot){w0=ss[i].t;break;}
+ if(w0===null||ss[ss.length-1].t-w0<2000)return;
+ var cv=curveOf(ss);if(cv.length<3)return;
+ var mp=cv.reduce(function(m,p){return p.ps>m.ps?p:m;},cv[0]),mt=cv.reduce(function(m,p){return p.tq>m.tq?p:m;},cv[0]);
+ var d=new Date(),nm=(info.src===1&&!demo?'純正':'仮')+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+(demo?'（デモ）':'');
+ var run={id:Date.now(),date:d.toISOString(),note:nm,show:true,cv:cv.map(function(p){return[p.r,+p.ps.toFixed(1),+p.tq.toFixed(1)];}),
+  maxPs:+mp.ps.toFixed(1),maxPsR:mp.r,maxTq:+mt.tq.toFixed(1),maxTqR:mt.r,tm:timesOf(ss,R.st),
+  s:ss.filter(function(q,i){return i%2===0;}).map(function(q){return[Math.round(q.t-ss[0].t),+q.v.toFixed(2),+q.a.toFixed(2),Math.round(q.r),Math.round(q.k)];})};
+ RUNS.unshift(run);var sh=0;RUNS.forEach(function(r){if(r.show&&++sh>6)r.show=false;});
+ while(RUNS.length>30)RUNS.pop();lsSet('mmRuns',RUNS);
+ toast('全開加速を記録した（最大 '+run.maxPs.toFixed(1)+' PS / '+run.maxPsR+' rpm）');if(recOpen)fillRec();}
+function liveCurve(){return REC.cur?curveOf(REC.cur.s).map(function(p){return[p.r,p.ps,p.tq];}):null;}
+
+// ================= 惰性で抵抗を測る =================
+function cdTick(){if(!CD)return;var v=dyn.v;
+ if(!CD.go){CD.st=v>=30/3.6?'N に入れて、アクセルを離す（'+Math.round(v*3.6)+' km/h）':'30 km/h より上まで出してから N に入れる';
+  if(v>=30/3.6&&dyn.a<-0.05&&kAt(dyn.t)<PH.wot-20){CD.go=true;CD.s=[];}cdShow();return;}
+ if(v<20/3.6||CD.s.length>900){cdEnd();return;}
+ CD.s.push([v,dyn.a]);CD.st='測っています '+Math.round(v*3.6)+' km/h（'+CD.s.length+' 点）';cdShow();}
+function cdEnd(){var s=CD?CD.s:null;CD=null;
+ if(!s||s.length<30){cdMsg('点が少なくて測れなかった。もう一度、もっと速い所から');return;}
+ var m=PH.m*1.03,n=0,sx=0,sy=0,sxx=0,sxy=0;
+ s.forEach(function(p){var x=p[0]*p[0],y=-m*p[1];n++;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;});
+ var B=(n*sxy-sx*sy)/(n*sxx-sx*sx),A=(sy-B*sx)/n;
+ if(!(A>0&&A<2000&&B>0&&B<3)){cdMsg('うまく測れなかった（坂か風かも）。平らな所でもう一度');return;}
+ PH.A=+A.toFixed(1);PH.B=+B.toFixed(3);lsSet('mmPh',PH);cdMsg('測れた：転がり抵抗 '+Math.round(A)+' N、CdA '+(2*B/1.2).toFixed(2)+' m²');fillPh();}
+function cdShow(){$('cdSt').textContent=CD?CD.st:'-';$('cdGo').textContent=CD?'やめる':'測る';$('cdGo').className=CD?'rec':'';}
+function cdMsg(t){$('cdSt').textContent=t;$('cdGo').textContent='測る';$('cdGo').className='';}
+$('cdGo').onclick=function(){if(CD){CD=null;cdMsg('やめた');return;}if(!demo&&!spd.ok){cdMsg('車速が来ていません（設定 → 車速）');return;}CD={go:false,s:[],st:'30 km/h より上まで出してから N に入れる'};REC.cur=null;cdShow();};
+
+// ================= グラフ =================
+function drawCurveOn(c){var ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight;ctx.clearRect(0,0,w,h);if(w<40||h<40)return;
+ ctx.fillStyle='#10151b';ctx.fillRect(0,0,w,h);
+ var vis=RUNS.filter(function(r){return r.show;}),lv=liveCurve(),mxp=30,mxt=60;
+ vis.forEach(function(r){r.cv.forEach(function(p){mxp=Math.max(mxp,p[1]);mxt=Math.max(mxt,p[2]);});});
+ if(lv)lv.forEach(function(p){mxp=Math.max(mxp,p[1]);mxt=Math.max(mxt,p[2]);});
+ var AP=Math.ceil(mxp/10)*10,AT=Math.ceil(mxt/20)*20;
+ var ml=34,mr=38,mt=8,mb=20,pw=w-ml-mr,ph=h-mt-mb,r0=1000,r1=TMAX;
+ function X(r){return ml+(r-r0)/(r1-r0)*pw;} function YP(p){return mt+ph-p/AP*ph;} function YT(t){return mt+ph-t/AT*ph;}
+ ctx.strokeStyle='#222a33';ctx.lineWidth=1;ctx.fillStyle='#8b939c';var fs=Math.max(9,Math.min(12,h*0.05));ctx.font=fs+'px sans-serif';
+ for(var r=r0;r<=r1;r+=1000){ctx.beginPath();ctx.moveTo(X(r),mt);ctx.lineTo(X(r),mt+ph);ctx.stroke();ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(String(r/1000)+'k',X(r),mt+ph+3);}
+ for(var i=0;i<=4;i++){var y=mt+ph*i/4;ctx.beginPath();ctx.moveTo(ml,y);ctx.lineTo(ml+pw,y);ctx.stroke();ctx.textBaseline='middle';
+  ctx.textAlign='right';ctx.fillText(String(Math.round(AP*(1-i/4))),ml-4,y);ctx.textAlign='left';ctx.fillText(String(Math.round(AT*(1-i/4))),ml+pw+4,y);}
+ ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText('PS',2,h-2);ctx.textAlign='right';ctx.fillText('N·m',w-2,h-2);
+ function line(cv,col,lw,k,dash){if(cv.length<2)return;ctx.setLineDash(dash?[6,5]:[]);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();
+  cv.forEach(function(p,j){var x=X(p[0]),y=k===1?YP(p[1]):YT(p[2]);if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.stroke();ctx.setLineDash([]);}
+ vis.forEach(function(r){var col=COL[RUNS.indexOf(r)%COL.length];line(r.cv,col,2.5,1,false);line(r.cv,col,1.5,2,true);});
+ if(lv){line(lv,'#ffffff',3,1,false);line(lv,'#ffffff',1.5,2,true);}
+ var lf=Math.max(10,Math.min(13,h*0.055)),ly=mt+4;ctx.textAlign='left';ctx.textBaseline='top';ctx.font=lf+'px sans-serif';
+ vis.slice(0,6).forEach(function(r){ctx.fillStyle=COL[RUNS.indexOf(r)%COL.length];ctx.fillText(r.note+'  '+r.maxPs.toFixed(1)+' PS',ml+6,ly);ly+=lf+4;});
+ if(lv){ctx.fillStyle='#fff';ctx.fillText('いま記録中',ml+6,ly);}
+ if(!vis.length&&!lv){ctx.fillStyle='rgba(232,234,237,.8)';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.max(11,Math.min(15,w*0.035))+'px sans-serif';
+  ctx.fillText('全開で踏むと、ここに馬力カーブが出ます',ml+pw/2,mt+ph/2-10);ctx.fillText('（負圧 '+PH.wot+' kPa 以上で自動で記録）',ml+pw/2,mt+ph/2+12);}}
+var TR=[];
+function trPush(t){TR.push([t,demo&&dm?dm.v:(spd.ok?spd.v:dyn.v*3.6),cur.ok?cur.r:0,Math.max(0,dyn.ps)]);while(TR.length&&t-TR[0][0]>30000)TR.shift();}
+function drawTrend(){var p=PN.trend;if(!p)return;var c=p.c,ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight;ctx.clearRect(0,0,w,h);if(w<40||h<30)return;
+ ctx.fillStyle='#10151b';ctx.fillRect(0,0,w,h);var now=Date.now(),mv=100,mp=50;TR.forEach(function(q){mv=Math.max(mv,q[1]);mp=Math.max(mp,q[3]);});
+ var S=[[1,mv,'#4fc3f7','車速'],[2,TMAX,'#f0c828','回転'],[3,mp,'#ff8a50','馬力']],lf=12,narrow=w<200,top=narrow?3*(lf+3)+4:lf+8,bh=h-top-4;
+ ctx.strokeStyle='#222a33';ctx.lineWidth=1;for(var s=0;s<=30;s+=10){var x=w-(s/30)*w;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,h);ctx.stroke();}
+ S.forEach(function(sr,k){ctx.strokeStyle=sr[2];ctx.lineWidth=2;ctx.beginPath();var f=true;
+  TR.forEach(function(q){var x=w-(now-q[0])/30000*w,y=top+bh-(q[sr[0]]/sr[1])*bh;if(f){ctx.moveTo(x,y);f=false;}else ctx.lineTo(x,y);});ctx.stroke();
+  var last=TR.length?TR[TR.length-1][sr[0]]:0;ctx.fillStyle=sr[2];ctx.font=lf+'px sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
+  if(narrow)ctx.fillText(sr[3]+' '+Math.round(last),4,3+k*(lf+3));else ctx.fillText(sr[3]+' '+Math.round(last),4+k*(w/3),4);});}
+function drawSlow(){if(PN.curve)drawCurveOn(PN.curve.c);drawTrend();if(recOpen){fit($('recCv'));drawCurveOn($('recCv'));$('rNow').textContent=REC.cur?'●いま記録中':'';}}
+setInterval(drawSlow,500);
+
+// ================= 数字 =================
+function setT(id,val,lb){var v=document.getElementById('v_'+id);if(v)v.innerHTML=val+'<span class="u">'+PT[id].u+'</span>';if(lb!=null){var l=document.getElementById('l_'+id);if(l)l.textContent=lb;}}
 function show(){
  var ok=cur.ok;
- if(ok&&cur.s){$('vk').innerHTML=Math.round(cur.k)+'<span class="u">kPa</span>';$('lk').textContent='負圧';}
- else{$('vk').innerHTML='--<span class="u">kPa</span>';$('lk').textContent=ok?'負圧センサーなし':'負圧';}
+ setT('rpm',ok?String(cur.r>0?Math.round(cur.r/10)*10:0):'--');
+ if(ok&&cur.s)setT('kpa',String(Math.round(cur.k)),'負圧');else setT('kpa','--',ok?'負圧センサーなし':'負圧');
  var a=ok&&cur.r>0?adv(cur.r,cur.s?cur.k:100):null;
- $('va').innerHTML=(a===null?'--':a.toFixed(1))+'<span class="u">°</span>';
- $('vm').textContent=(info.mr!=null?String(info.mr):'--');
+ setT('adv',a===null?'--':a.toFixed(1),(info.src===1&&!demo)?'進角（純正）':'進角（仮）');
+ setT('mr',info.mr!=null?String(info.mr):'--');
  var sv=demo&&dm?dm.v:(spd.ok?spd.v:null);
- $('vs').innerHTML=(sv===null?'--':String(Math.round(sv)))+'<span class="u">km/h</span>';
- $('ls').textContent=demo||spd.ok?'車速':(!MM?'車速（アプリだけ）':(spd.on?'車速（つないでいます）':'車速（設定で入）'));
+ setT('spd',sv===null?'--':String(Math.round(sv)),demo||spd.ok?'車速':(!MM?'車速（アプリだけ）':(spd.on?'車速（つないでいます）':'車速（設定で入）')));
+ var dk=demo||spd.ok;
+ setT('ps',dk?String(Math.round(Math.max(0,dyn.ps))):'--');
+ setT('tq',dk?String(Math.round(Math.max(0,dyn.tq))):'--');
+ setT('g',dk?(dyn.a/9.81).toFixed(2):'--');
+ setT('dist',(DIST/1000).toFixed(1));
  drawTacho();
 }
 var STX={none:'つないでいます',sys:'Wi-Fi「MapMiru-L500V」を待っています',ask:'Wi-Fi の「接続」を押してください',ok:'箱の返事を待っています',lost:'Wi-Fi が切れました（押すとつなぎ直す）',
  ng:'つなげませんでした（押すとやり直す）',manual:'設定で Wi-Fi「MapMiru-L500V」につないでください',wifi:'箱の返事を待っています'};
+var toastT=0,toastS='';
+function toast(s){toastS=s;toastT=Date.now();status();}
 function status(){
- if(demo){$('dot').style.background='#f0a020';$('stt').textContent='デモ中';return;}
+ var rec=REC.cur?'●記録中 ':'';
+ if(Date.now()-toastT<4000){$('stt').textContent=toastS;return;}
+ if(demo){$('dot').style.background='#f0a020';$('stt').textContent=rec+'デモ中';return;}
  var fresh=Date.now()-lastOk<1500;$('dot').style.background=fresh?'#3cbe5a':'#c0392b';
  var nt='つながっていません';if(MM&&!fresh){try{nt=STX[MM.state()]||nt;}catch(e){}}
- $('stt').textContent=fresh?(cur.r>0?'走行中':'止まっています'):nt;
+ $('stt').textContent=rec+(fresh?(cur.r>0?'走行中':'止まっています'):nt);
  if(!fresh&&cur.ok){cur.ok=false;show();dirty=true;}}
 setInterval(status,500);
 
@@ -262,71 +502,109 @@ function post(u){if(MM)return nreq('POST',u,3000);return fetch(u,{method:'POST',
 function poll(){var t0=Date.now();
  get('/d').then(function(d){lastOk=Date.now();if(demo)return;
   cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.ok=true;for(var q in d)info[q]=d[q];
-  if(cur.r>0&&M){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.s?cur.k:100))]);if(trail.length>30)trail.shift();}else trail=[];
-  if(!cur.s)cur.k=100;show();dirty=true;status();
+  if(!cur.s)cur.k=100;pushTrail();dirty=true;status();
   if(!realM)loadMap();
  }).catch(function(){}).then(function(){setTimeout(poll,Math.max(10,100-(Date.now()-t0)));});}
 function loadMap(){get('/m',3000).then(function(m){realM=m.m;RA=m.ra;KA=m.ka;if(!VR||VR.length!==RA.length||VR[0].length!==KA.length)VR=vLoad();if(!demo)M=m.m;info.v=m.v;info.ofs=m.ofs;info.src=m.src;dirty=true;srcLb();}).catch(function(){});}
-function srcLb(){var j=info.src===1&&!demo;$('la').textContent=j?'進角（純正）':'進角（仮）';$('mSrc').textContent=info.src===1?'吸い取った純正':(info.src===0?'仮のマップ':'仮のマップ（ファーム 1.3 で入れかえられる）');}
+function srcLb(){$('mSrc').textContent=info.src===1?'吸い取った純正':(info.src===0?'仮のマップ':'仮のマップ（ファーム 1.3 で入れかえられる）');show();}
 function loadHist(){if(demo)return;get('/h',3000).then(function(h){if(demo)return;H=h.h;HT=h.t;if(mode===1)dirty=true;}).catch(function(){});}
 setInterval(loadHist,2000);
 
-// 車速：0.1 秒ごとにアプリ（Java）から読んで、今のマスに足す
-var sShow=0;
-function spdTick(){var now=Date.now(),dt=vLast?(now-vLast)/1000:0;vLast=now;
+// 0.1 秒ごと：車速を取り込み、速さ・加速度・馬力を出して、記録とマスに足す
+var vLast=0;
+function tick(){var now=Date.now(),dt=vLast?(now-vLast)/1000:0;vLast=now;
+ hisPush(now);
  if(MM&&MM.spd){try{var o=JSON.parse(MM.spd());spd.on=!!o.on;spd.st=o.st||'off';spd.n=o.n||0;spd.v=o.v||0;
   spd.ok=spd.on&&spd.st==='ok'&&o.age>=0&&o.age<1000;}catch(e){spd.ok=false;}}
+ if(!demo)takeSpd();
+ fitNow(now);calcDyn();
+ if(demo||spd.ok){recTick();cdTick();}else if(REC.cur)finishRun();
+ trPush(now);
  if(!demo&&spd.ok&&cur.ok&&cur.r>0&&vAdd(VR,cur.r,cur.s?cur.k:100,spd.v,dt)){vDirty=true;if(mode===2)dirty=true;}
- if(!demo&&now-sShow>300){sShow=now;show();}}
-setInterval(spdTick,100);
-setInterval(function(){if(vDirty){vDirty=false;vSave();}},10000);
-document.addEventListener('visibilitychange',function(){if(document.hidden&&vDirty){vDirty=false;vSave();}});
+ show();status();}
+setInterval(tick,100);
+setInterval(function(){if(vDirty){vDirty=false;vSave();}if(distDirty){distDirty=false;lsSet('mmDist',DIST);}},10000);
+document.addEventListener('visibilitychange',function(){if(document.hidden){if(vDirty){vDirty=false;vSave();}lsSet('mmDist',DIST);}});
 
-// ---- デモ：箱が無くても走っているつもりで動く ----
-// 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す
+// ================= デモ =================
+// 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す。車の動きは力から計算する
+var DRT=[0,112,64,44]; // 1 km/h あたりの回転（ギアごと）
 function demoStart(){
- dm={t:0,last:Date.now(),r:0,k:100,ph:0,pt:0,gear:1,mr:0,H:[],HT:0,v:0,V:vNew()};
+ dm={t:0,last:Date.now(),r:0,k:100,ph:0,pt:0,gear:1,mr:0,H:[],HT:0,v:0,d:0,V:vNew()};
  for(var i=0;i<12;i++){dm.H.push([0,0,0,0,0,0,0,0]);}
  if(!M)M=realM||defMap();
- H=dm.H;HT=0;trail=[];disp.x=-1;
+ H=dm.H;HT=0;trail=[];disp.x=-1;KP=[];
 }
-var PH=[ // [秒, 名前]
- [2,'stop'],[3,'idle'],[9,'wot'],[3,'lift'],[7,'cruise'],[4,'decel'],[3,'idle'],[5,'part']];
+var PHS=[[2,'stop'],[3,'idle'],[15,'wot'],[3,'lift'],[7,'cruise'],[5,'decel'],[3,'idle'],[6,'part']];
 function wob(t,a,b){return Math.sin(t*a)*0.6+Math.sin(t*b)*0.4;}
+function engT(r){return 58*(1-Math.pow((r-4300)/5600,2));}
 function demoStep(){
- var now=Date.now(),dt=Math.min(0.1,(now-dm.last)/1000);dm.last=now;dm.t+=dt;dm.pt+=dt;
- var p=PH[dm.ph];if(dm.pt>=p[0]){dm.pt=0;dm.ph=(dm.ph+1)%PH.length;p=PH[dm.ph];if(p[1]==='wot'||p[1]==='idle'||p[1]==='stop')dm.gear=1;}
- var tr=dm.r,tk=dm.k,n=p[1],t=dm.t;
- if(n==='stop'){tr=0;tk=100;}
- else if(n==='idle'){tr=820+40*wob(t,3.1,7.3);tk=33+2*wob(t,2.3,5.1);}
- else if(n==='wot'){tk=97+2*wob(t,4,9);
-  var up=[0,1150,780,520][dm.gear];tr=Math.min(7400,dm.r+up*dt*(dm.r<2500?0.7:1));
-  if(dm.gear<3&&dm.r>(dm.gear===1?5600:6300)){dm.gear++;tr=dm.r*(dm.gear===2?0.58:0.68);}}
- else if(n==='lift'){tr=Math.max(2200,dm.r-1600*dt);tk=24+2*wob(t,3,8);}
- else if(n==='cruise'){tr=2800+120*wob(t,0.7,1.9);tk=58+6*wob(t,0.9,2.7);}
- else if(n==='decel'){tr=Math.max(900,dm.r-700*dt);tk=26+2*wob(t,2,6);}
- else if(n==='part'){tr=Math.min(4200,dm.r+600*dt);tk=72+5*wob(t,1.3,3.1);}
- if(n==='wot'||n==='lift'||n==='decel'||n==='part')dm.r=tr;else dm.r+=(tr-dm.r)*Math.min(1,dt*3);
+ var now=Date.now(),dt=Math.min(0.05,(now-dm.last)/1000);dm.last=now;dm.t+=dt;dm.pt+=dt;
+ var p=PHS[dm.ph];if(dm.pt>=p[0]){dm.pt=0;dm.ph=(dm.ph+1)%PHS.length;p=PHS[dm.ph];if(p[1]!=='lift'&&p[1]!=='cruise'&&p[1]!=='decel')dm.gear=1;}
+ var n=p[1],t=dm.t,vms=dm.v/3.6,m=760*1.08,res=110+0.36*vms*vms,acc=0,tk=dm.k,thr=0;
+ if(n==='wot'){thr=1;tk=97+2*wob(t,4,9);}else if(n==='part'){thr=0.45;tk=72+5*wob(t,1.3,3.1);}
+ if(thr>0){var rs=Math.max(dm.v*DRT[dm.gear],2600*thr*(1-Math.min(1,dm.v/18)));var P=thr*engT(rs)*rs*2*Math.PI/60*0.82;
+  acc=(Math.min(P/Math.max(vms,0.6),3200)-res)/m;dm.r=rs;
+  if(n==='wot'&&dm.gear<3&&dm.r>(dm.gear===1?5800:6400)){dm.gear++;}
+  if(n==='part'&&dm.r>4200)acc=Math.min(acc,0);}
+ else if(n==='lift'){acc=-res/m-0.35;dm.r=Math.max(1500,dm.v*DRT[dm.gear]);tk=24+2*wob(t,3,8);}
+ else if(n==='cruise'){acc=(70-dm.v)*0.08;dm.gear=3;dm.r=dm.v*DRT[3];tk=58+6*wob(t,0.9,2.7);}
+ else if(n==='decel'){acc=dm.v>3?-2.2:-vms*2;dm.r=Math.max(850,dm.v*DRT[dm.gear]);tk=26+2*wob(t,2,6);}
+ else if(n==='idle'){acc=-vms*2;dm.r+=(820+40*wob(t,3.1,7.3)-dm.r)*Math.min(1,dt*3);tk=33+2*wob(t,2.3,5.1);}
+ else{acc=-vms*2;dm.r=0;tk=100;}
+ dm.v=Math.max(0,dm.v+acc*dt*3.6);if(dm.v<0.2&&(n==='idle'||n==='stop'))dm.v=0;
+ dm.d+=dm.v/3.6*dt;if(dm.v>0)addPt(now,dm.d);
  dm.k+=(tk-dm.k)*Math.min(1,dt*6);
  if(dm.r>dm.mr)dm.mr=Math.round(dm.r);
- // 車速：回転 ÷ ギアの比。踏んでいる時はトルコンが少し滑る。止まっている・アイドルは 0
- var RT=[0,95,55,38],tv=(n==='stop'||n==='idle')?0:dm.r/RT[dm.gear]*(1-0.1*Math.max(0,(dm.k-40)/60)*(dm.r<3000?1:0.4));
- dm.v+=(tv-dm.v)*Math.min(1,dt*4);if(dm.v<0.3)dm.v=0;
- if(dm.r>=50&&vAdd(dm.V,dm.r,dm.k,dm.v,dt)&&mode===2)dirty=true;
  cur.r=dm.r<50?0:dm.r;cur.k=dm.k;cur.s=1;cur.ok=true;info.mr=dm.mr;
+ if(dm.r>=50&&vAdd(dm.V,dm.r,dm.k,dm.v,dt)&&mode===2)dirty=true;
  if(cur.r>0){var ri=near(RA,cur.r),ki=near(KA,cur.k);dm.H[ri][ki]+=dt;dm.HT+=dt;HT=dm.HT;
-  if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10)){layout();trail.push([cx(fidx(RA,cur.r)),cy(fidx(KA,cur.k))]);if(trail.length>30)trail.shift();}}
+  if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10))pushTrail();}
  else trail=[];
  if(mode===1)dirty=true;
- if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10)){show();dirty=true;}
+ if(Math.floor(dm.t*10)!==Math.floor((dm.t-dt)*10))dirty=true;
 }
-function setDemo(on){demo=on;setTimeout(srcLb,0);var b=$('bDemo');b.className=on?'demo':'';b.textContent=on?'デモ中':'デモ';
+function setDemo(on){demo=on;var b=$('bDemo');b.className=on?'demo':'';b.textContent=on?'デモ中':'デモ';KP=[];lastC=null;REC.cur=null;CD=null;
  if(on){demoStart();}else{dm=null;cur.ok=false;M=realM;H=null;HT=0;trail=[];disp.x=-1;info.mr=undefined;loadHist();if(!realM)loadMap();}
- show();status();dirty=true;}
+ srcLb();status();dirty=true;}
 
-// ---- ボタン ----
+// ================= 記録の画面 =================
+var recOpen=false;
+function fillPh(){$('pM').value=PH.m;$('pRot').value=PH.rot;$('pWot').value=PH.wot;$('rWotT').textContent=PH.wot;
+ $('pA').textContent=Math.round(resA())+' N'+(PH.A==null?'（最初の値）':'（測った値）');$('pB').textContent=(2*resB()/1.2).toFixed(2)+' m²'+(PH.B==null?'（最初の値）':'（測った値）');}
+function fmtT(x){return x!=null?x.toFixed(1)+' 秒':'-';}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function fillRec(){
+ $('rAuto').textContent='自動で記録：'+(REC.auto?'入':'切');$('rAuto').className=REC.auto?'on':'';
+ var h='<tr><td>出す</td><td>名前（押して書きかえ）</td><td>最大馬力</td><td>最大トルク</td><td>0→60</td><td>40→80</td><td></td></tr>';
+ RUNS.forEach(function(r,i){h+='<tr><td><input type="checkbox" data-s="'+i+'"'+(r.show?' checked':'')+' style="width:20px;height:20px;vertical-align:middle"> <span class="sw" style="background:'+COL[i%COL.length]+'"></span></td>'
+  +'<td><input class="note" data-n="'+i+'" value="'+esc(r.note)+'"></td>'
+  +'<td>'+r.maxPs.toFixed(1)+' PS<br><span class="hint">'+r.maxPsR+' rpm</span></td><td>'+r.maxTq.toFixed(0)+' N·m<br><span class="hint">'+r.maxTqR+' rpm</span></td>'
+  +'<td>'+fmtT(r.tm.t060)+'</td><td>'+fmtT(r.tm.t4080)+'</td><td><button data-d="'+i+'">消す</button></td></tr>';});
+ if(!RUNS.length)h+='<tr><td colspan="7" class="hint">まだ記録がない。全開で踏むと自動で入る</td></tr>';
+ $('runs').innerHTML=h;fillPh();
+ $('rNow').textContent=REC.cur?'●いま記録中':'';
+ fit($('recCv'));drawCurveOn($('recCv'));}
+$('bRec').onclick=function(){recOpen=true;$('recOv').style.display='flex';$('rMsg').textContent='';cdShow();fillRec();};
+$('recClose').onclick=function(){recOpen=false;$('recOv').style.display='none';};
+$('runs').onchange=function(e){var s=e.target.getAttribute('data-s'),n=e.target.getAttribute('data-n');
+ if(s!=null){RUNS[+s].show=e.target.checked;lsSet('mmRuns',RUNS);drawSlow();}
+ if(n!=null){RUNS[+n].note=e.target.value.slice(0,30);lsSet('mmRuns',RUNS);drawSlow();}};
+var delArm={i:-1,t:0};
+$('runs').onclick=function(e){var d=e.target.getAttribute&&e.target.getAttribute('data-d');if(d==null)return;d=+d;
+ if(delArm.i!==d||Date.now()-delArm.t>3000){delArm={i:d,t:Date.now()};$('rMsg').textContent='もう一度押すと消える';return;}
+ RUNS.splice(d,1);lsSet('mmRuns',RUNS);delArm={i:-1,t:0};$('rMsg').textContent='消した';fillRec();};
+$('rAuto').onclick=function(){REC.auto=!REC.auto;lsSet('mmRecAuto',REC.auto);if(!REC.auto)REC.cur=null;fillRec();};
+$('pSave').onclick=function(){var m=+$('pM').value,r=+$('pRot').value,w=+$('pWot').value;
+ if(!(m>=300&&m<=3000)){$('rMsg').textContent='車重は 300〜3000 kg';return;}if(!(r>=0&&r<=40)){$('rMsg').textContent='回る部品の分は 0〜40 %';return;}
+ if(!(w>=60&&w<=105)){$('rMsg').textContent='全開の負圧は 60〜105 kPa';return;}
+ PH.m=m;PH.rot=r;PH.wot=w;lsSet('mmPh',PH);fillPh();$('rMsg').textContent='入れた（これからの計算に使う）';drawSlow();};
+$('pRes').onclick=function(){PH.A=null;PH.B=null;lsSet('mmPh',PH);fillPh();$('rMsg').textContent='抵抗を最初の値に戻した';};
+var dArm=0;$('dRst').onclick=function(){if(Date.now()-dArm>3000){dArm=Date.now();$('rMsg').textContent='もう一度押すと距離が 0 になる';return;}DIST=0;lsSet('mmDist',0);$('rMsg').textContent='距離を 0 にした';show();};
+
+// ================= ボタン =================
 $('bDemo').onclick=function(){setDemo(!demo);};
-$('bMode').onclick=function(){mode=(mode+1)%3;this.textContent=MODEN[mode];this.className=mode?'on':'';if(mode===1)loadHist();dirty=true;};
+$('bMode').onclick=function(){mode=(mode+1)%MODEN.length;this.textContent=MODEN[mode];this.className=mode?'on':'';if(mode===1)loadHist();dirty=true;};
 $('bFs').onclick=function(){if(MM){MM.fullscreen();return;}var e=document.documentElement;
  if(!document.fullscreenElement&&!document.webkitFullscreenElement){var p=e.requestFullscreen?e.requestFullscreen():(e.webkitRequestFullscreen?e.webkitRequestFullscreen():null);
   if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});}).catch(function(){});}
@@ -343,14 +621,13 @@ var SSTX={off:'切',perm:'Bluetooth の許可がいる（「入」をもう一�
 function spdFill(){var b=$('sOn');
  if(!MM||!MM.spd){b.textContent='車速：アプリだけ';$('sSt').textContent='ブラウザでは使えない';return;}
  b.textContent='車速：'+(spd.on?'入':'切');b.className=spd.on?'on':'';
- var t=spd.st==='ok'?(spd.n>0?'つながっている・'+(spd.ok?Math.round(spd.v)+' km/h':'車速が止まっている'):'つながったけど車速が来ない（変換器のファームを 2.5.6 に）'):(SSTX[spd.st]||spd.st);
+ var t=spd.st==='ok'?(spd.n>0?'つながっている・'+(spd.ok?Math.round(spd.v)+' km/h'+(lastC===null?'（馬力はファーム 2.5.7 から）':''):'車速が止まっている'):'つながったけど車速が来ない（変換器のファームを 2.5.7 に）'):(SSTX[spd.st]||spd.st);
  $('sSt').textContent=spd.on?t:'切';}
 $('sOn').onclick=function(){if(!MM||!MM.setSpd)return;var on=!spd.on;MM.setSpd(on);spd.on=on;spd.st=on?'conn':'off';
  $('msg').textContent=on?'メーター変換器につなぎます（初めは Bluetooth の許可が出たら「許可」）':'車速を切りました';spdFill();};
 $('sBt').onclick=function(){if(MM&&MM.openBtSetting)MM.openBtSetting();};
 var srArm=0;$('sRst').onclick=function(){if(Date.now()-srArm>3000){srArm=Date.now();$('msg').textContent='もう一度押すと車速のマスが消えます';return;}
  srArm=0;if(demo&&dm){dm.V=vNew();$('msg').textContent='デモの車速を消しました';}else{VR=vNew();vSave();$('msg').textContent='車速のマスを消しました';}dirty=true;};
-// ---- 専用スマホ（アプリの時だけ） ----
 var AI=null,aHtml='';
 function autoFill(){if(!MM||!MM.autoInfo)return;$('autoSec').style.display='block';
  try{AI=JSON.parse(MM.autoInfo());}catch(e){AI={};}
@@ -366,7 +643,12 @@ $('aOn').onclick=function(){if(!MM||!MM.setAuto)return;var on=!(AI&&AI.auto);MM.
 var ovT=null;
 $('bSet').onclick=function(){$('ov').style.display='flex';$('msg').textContent='';fillInfo();ovT=setInterval(fillInfo,1000);};
 $('bClose').onclick=function(){$('ov').style.display='none';clearInterval(ovT);};
-window.__mmBack=function(){if($('ov').style.display==='flex'){$('bClose').onclick();return true;}return false;};
+window.__mmBack=function(){
+ if($('addOv').style.display==='flex'){$('addOv').style.display='none';return true;}
+ if($('ov').style.display==='flex'){$('bClose').onclick();return true;}
+ if(recOpen){$('recClose').onclick();return true;}
+ if(edit){setEdit(false);return true;}
+ return false;};
 $('st').onclick=function(){if(!MM||demo)return;var s=MM.state();if(Date.now()-lastOk>=1500&&s!=='ask')MM.connect();};
 $('bConn').onclick=function(){if(MM){MM.connect();$('msg').textContent='つなぎ直しています';}else location.reload();};
 var fwBusy=false;
@@ -398,6 +680,6 @@ $('bHr').onclick=function(){if(demo){dm.H.forEach(function(r){for(var i=0;i<8;i+
 
 window.addEventListener('resize',size);
 VR=vLoad();
-size();show();loadMap();poll();loadHist();requestAnimationFrame(frame);
+buildPanels();loadMap();poll();loadHist();requestAnimationFrame(frame);
 })();
 </script></body></html>

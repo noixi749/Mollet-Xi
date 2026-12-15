@@ -557,6 +557,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String spdTake() {
+            SpeedLink l = spd;
+            return l == null ? "[]" : l.take();
+        }
+
+        @JavascriptInterface
         public void setSpd(final boolean on) {
             h.post(new Runnable() {
                 public void run() {

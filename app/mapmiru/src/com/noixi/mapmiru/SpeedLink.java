@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /*
   車速をメーター変換器（MolletXi-Meter・ファーム 2.5.6 から）に Bluetooth（SPP）でつないでもらう。
@@ -36,6 +37,8 @@ class SpeedLink {
     volatile float kmh = 0;
     volatile long at = 0;         // 最後に車速が来た時刻
     volatile long lines = 0;
+    // 来た行を画面（JS）が取りに来るまでためる：「受けた時刻,速さ,パルス数,パルス時刻us,今us,1kmのパルス数」
+    final ConcurrentLinkedQueue<String> q = new ConcurrentLinkedQueue<String>();
     Thread th;
     volatile BluetoothSocket sock;
 
@@ -197,6 +200,18 @@ class SpeedLink {
         return null;
     }
 
+    // たまった行を JSON の配列で渡して空にする
+    String take() {
+        StringBuilder sb = new StringBuilder("[");
+        String x;
+        int n = 0;
+        while ((x = q.poll()) != null && n < 300) {
+            if (n++ > 0) sb.append(',');
+            sb.append('[').append(x).append(']');
+        }
+        return sb.append(']').toString();
+    }
+
     void run(BluetoothSocket s) {
         try {
             InputStream is = s.getInputStream();
@@ -230,8 +245,19 @@ class SpeedLink {
                     if (c == '\n' || c == '\r') {
                         if (line.length() > 3 && line.charAt(0) == '@' && line.charAt(1) == 'K') {
                             try {
-                                float v = Float.parseFloat(line.substring(2).trim());
-                                if (v >= 0 && v < 400) { kmh = v; at = System.currentTimeMillis(); lines++; }
+                                String[] t = line.substring(2).trim().split("\\s+");
+                                float v = Float.parseFloat(t[0]);
+                                if (v >= 0 && v < 400) {
+                                    long now2 = System.currentTimeMillis();
+                                    kmh = v; at = now2; lines++;
+                                    StringBuilder sb = new StringBuilder();
+                                    sb.append(now2).append(',').append(v);
+                                    if (t.length >= 5) {
+                                        for (int j = 1; j < 5; j++) { Double.parseDouble(t[j]); sb.append(',').append(t[j]); }
+                                    }
+                                    q.add(sb.toString());
+                                    while (q.size() > 300) q.poll();
+                                }
                             } catch (Exception ignored) { }
                         }
                         line.setLength(0);
