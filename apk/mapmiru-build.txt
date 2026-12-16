@@ -1,7 +1,7 @@
 結果 OK
-時刻 2026-12-16 09:37
-版 1.6.1
-コミット d896d74
+時刻 2026-12-16 09:40
+版 1.6.2
+コミット 04b8713
 大きさ 82812 バイト
 署名 仮の鍵（毎回ちがう。入れ直す時は前のをアンインストール）
 
@@ -11,7 +11,7 @@ $ /usr/local/lib/android/sdk/build-tools/34.0.0/aapt2 link -I /usr/local/lib/and
 $ javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -cp /usr/local/lib/android/sdk/platforms/android-34/android.jar -d build-mapmiru/classes app/mapmiru/src/com/noixi/mapmiru/AutoService.java app/mapmiru/src/com/noixi/mapmiru/SpeedLink.java app/mapmiru/src/com/noixi/mapmiru/MainActivity.java app/mapmiru/src/com/noixi/mapmiru/BootReceiver.java build-mapmiru/gen/com/noixi/mapmiru/R.java
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-$ /usr/local/lib/android/sdk/build-tools/34.0.0/d8 --release --min-api 26 --lib /usr/local/lib/android/sdk/platforms/android-34/android.jar --output build-mapmiru/dex build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$3.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink.class build-mapmiru/classes/com/noixi/mapmiru/BootReceiver.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$7.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$6.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$4.class build-mapmiru/classes/com/noixi/mapmiru/AutoService.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$8.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$5.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$5.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$2.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$7.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink$2.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$3.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$6.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink$1.class build-mapmiru/classes/com/noixi/mapmiru/AutoService$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$2.class build-mapmiru/classes/com/noixi/mapmiru/R$mipmap.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$4.class build-mapmiru/classes/com/noixi/mapmiru/R.class
+$ /usr/local/lib/android/sdk/build-tools/34.0.0/d8 --release --min-api 26 --lib /usr/local/lib/android/sdk/platforms/android-34/android.jar --output build-mapmiru/dex build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$3.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink.class build-mapmiru/classes/com/noixi/mapmiru/BootReceiver.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$7.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$6.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$4.class build-mapmiru/classes/com/noixi/mapmiru/AutoService.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$8.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$5.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$5.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink$3.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$2.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$7.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink$2.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$3.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$6.class build-mapmiru/classes/com/noixi/mapmiru/SpeedLink$1.class build-mapmiru/classes/com/noixi/mapmiru/AutoService$1.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$Bridge$2.class build-mapmiru/classes/com/noixi/mapmiru/R$mipmap.class build-mapmiru/classes/com/noixi/mapmiru/MainActivity$4.class build-mapmiru/classes/com/noixi/mapmiru/R.class
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/zipalign -p -f 4 build-mapmiru/base.apk build-mapmiru/aligned.apk
 $ keytool -genkeypair -keystore build-mapmiru/key.p12 -storetype PKCS12 -storepass kakeru-debug -alias kakeru -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Naohisa Akiyama
 Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 10,000 days
@@ -19,6 +19,6 @@ Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) wi
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner sign --ks build-mapmiru/key.p12 --ks-pass pass:kakeru-debug --ks-key-alias kakeru --out build-mapmiru/MapMiru.apk build-mapmiru/aligned.apk
 $ /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner verify --print-certs build-mapmiru/MapMiru.apk
 Signer #1 certificate DN: CN=Naohisa Akiyama
-Signer #1 certificate SHA-256 digest: 33fd821156efc405eeb193c47ce9a2c6ed0277a6e4411bede9d11e3158e092dd
-Signer #1 certificate SHA-1 digest: fa0c4394d6071226a581bb343da67fe1ab818413
-Signer #1 certificate MD5 digest: dcaaec14c76adcb48061d451e83d7932
+Signer #1 certificate SHA-256 digest: aa98a5f0eceb2eb9636cbd37d93dd45d9af0d7f83f1eed5b89679921c8083d3e
+Signer #1 certificate SHA-1 digest: 2a355e85d333dabce8371cd6b283cd49b7e7ff2a
+Signer #1 certificate MD5 digest: 40a2a01506ef7cfe68f3b511a4224bb8
