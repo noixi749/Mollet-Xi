@@ -15,6 +15,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
 import android.os.Bundle;
@@ -71,10 +72,12 @@ public class MainActivity extends Activity {
     volatile Network specNet;   // アプリが頼んでつないだ MapMiru
     volatile Network wifiNet;   // 設定から手でつないだ Wi-Fi（古い Android 用）
     volatile String state = "none";
+    volatile int nLost = 0;     // Wi-Fi が切れた回数（画面の「切れた回数」用）
     volatile boolean uploading = false;
     boolean fs = false;
     boolean auto = false;
     BroadcastReceiver powerRx;
+    WifiManager.WifiLock wlock;   // 見ている間はスマホの Wi-Fi を省電力にしない（返事が遅れて切れたように見えるのを防ぐ）
     SpeedLink spd;   // 車速：メーター変換器から Bluetooth（1.5 から）
     final Runnable sleepR = new Runnable() {
         public void run() {
@@ -177,18 +180,35 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         if (web != null) { web.onResume(); web.resumeTimers(); }
+        lockWifi(true);
+    }
+
+    void lockWifi(boolean on) {
+        try {
+            if (on) {
+                if (wlock == null) {
+                    WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    int mode = Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wlock = wm.createWifiLock(mode, "mapmiru");
+                    wlock.setReferenceCounted(false);
+                }
+                if (!wlock.isHeld()) wlock.acquire();
+            } else if (wlock != null && wlock.isHeld()) wlock.release();
+        } catch (Exception ignored) { }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         if (web != null && !uploading) { web.onPause(); web.pauseTimers(); }
+        if (!uploading) lockWifi(false);
     }
 
     @Override
     protected void onDestroy() {
         unreg(cbSpec); cbSpec = null;
         unreg(cbWifi); cbWifi = null;
+        lockWifi(false);
         h.removeCallbacks(sleepR);
         if (spd != null) spd.stop();
         if (powerRx != null) { try { unregisterReceiver(powerRx); } catch (Exception ignored) { } powerRx = null; }
@@ -248,9 +268,11 @@ public class MainActivity extends Activity {
                     .build();
             cbWifi = new ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(Network n) { wifiNet = n; }
-                @Override public void onLost(Network n) { if (n.equals(wifiNet)) wifiNet = null; }
+                @Override public void onLost(Network n) { if (n.equals(wifiNet)) { wifiNet = null; if (specNet == null) nLost++; } }
             };
-            cm.registerNetworkCallback(req, cbWifi);
+            // request にしておくと、インターネットの無い Wi-Fi でも「使っている」扱いになり、スマホが勝手に外しにくい
+            try { cm.requestNetwork(req, cbWifi); }
+            catch (Exception e) { cm.registerNetworkCallback(req, cbWifi); }
         } catch (Exception e) {
             cbWifi = null;
         }
@@ -275,7 +297,7 @@ public class MainActivity extends Activity {
                     .build();
             final ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(Network n) { specNet = n; state = "ok"; }
-                @Override public void onLost(Network n) { if (n.equals(specNet)) { specNet = null; state = "lost"; } }
+                @Override public void onLost(Network n) { if (n.equals(specNet)) { specNet = null; state = "lost"; nLost++; } }
                 @Override public void onUnavailable() { specNet = null; state = "ng"; }
             };
             cbSpec = cb;
@@ -321,6 +343,7 @@ public class MainActivity extends Activity {
             c.setConnectTimeout(to);
             c.setReadTimeout(to);
             c.setUseCaches(false);
+            c.setRequestProperty("Connection", "close");   // 箱（ESP32）は 1 回ごとに切るので、使い回さない
             c.setRequestMethod(method);
             if ("POST".equals(method)) {
                 c.setDoOutput(true);
@@ -439,6 +462,9 @@ public class MainActivity extends Activity {
             if (wifiNet != null && !"ok".equals(state)) return "wifi";
             return state;
         }
+
+        @JavascriptInterface
+        public int lost() { return nLost; }
 
         @JavascriptInterface
         public void connect() {

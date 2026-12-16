@@ -97,7 +97,9 @@ a{color:#8cc4ff}
   <tr><td>大気で合わせた分</td><td id="iO">-</td></tr>
   <tr><td>数えた火花</td><td id="iN">-</td></tr>
   <tr><td>滞在の合計</td><td id="iT">-</td></tr>
+  <tr><td>切れた回数（アプリを開いてから）</td><td id="iC">-</td></tr>
  </table>
+ <div class="hint">「返事なし」だけ増える＝電波が弱い・スマホ側。「Wi-Fi 切れ」＝スマホが Wi-Fi を外した。「箱の再起動」＝箱の電源が落ちた（エンジンのノイズ・電源の配線）。</div>
  <b class="sec">負圧センサーの種類</b>
  <div class="hint">変えると「大気で合わせた分」は消える。変えたら、下で合わせ直す。</div>
  <div class="row"><button id="m0">MPX4250AP</button><button id="m1">トヨタ型</button><button id="m2">スズキ 18590-82C00</button></div>
@@ -478,11 +480,15 @@ var STX={none:'つないでいます',sys:'Wi-Fi「MapMiru-L500V」を待って�
  ng:'つなげませんでした（押すとやり直す）',manual:'設定で Wi-Fi「MapMiru-L500V」につないでください',wifi:'箱の返事を待っています'};
 var toastT=0,toastS='';
 function toast(s){toastS=s;toastT=Date.now();status();}
+var FRESH=3000,CNT={miss:0,wifi:0,boot:0},wasFresh=false,lastUp=-1;
+function cntTick(){if(demo||!MM)return;var f=Date.now()-lastOk<FRESH;if(wasFresh&&!f)CNT.miss++;wasFresh=f;
+ try{if(MM.lost)CNT.wifi=MM.lost();}catch(e){}}
+setInterval(cntTick,500);
 function status(){
  var rec=REC.cur?'●記録中 ':'';
  if(Date.now()-toastT<4000){$('stt').textContent=toastS;return;}
  if(demo){$('dot').style.background='#f0a020';$('stt').textContent=rec+'デモ中';return;}
- var fresh=Date.now()-lastOk<1500;$('dot').style.background=fresh?'#3cbe5a':'#c0392b';
+ var fresh=Date.now()-lastOk<FRESH;$('dot').style.background=fresh?'#3cbe5a':'#c0392b';
  var nt='つながっていません';if(MM&&!fresh){try{nt=STX[MM.state()]||nt;}catch(e){}}
  $('stt').textContent=rec+(fresh?(cur.r>0?'走行中':'止まっています'):nt);
  if(!fresh&&cur.ok){cur.ok=false;show();dirty=true;}}
@@ -501,6 +507,7 @@ function post(u){if(MM)return nreq('POST',u,3000);return fetch(u,{method:'POST',
 
 function poll(){var t0=Date.now();
  get('/d').then(function(d){lastOk=Date.now();if(demo)return;
+  if(d.up!=null){if(lastUp>=0&&d.up+3<lastUp){CNT.boot++;toast('箱が再起動しました（電源が落ちた）');}lastUp=d.up;}
   cur.r=d.r;cur.k=d.k;cur.s=d.s;cur.ok=true;for(var q in d)info[q]=d[q];
   if(!cur.s)cur.k=100;pushTrail();dirty=true;status();
   if(!realM)loadMap();
@@ -614,6 +621,7 @@ function fillInfo(){$('iA').textContent=MM?MM.version():'ブラウザ';$('iV').t
  $('iS').textContent=(cur.s?'つながっている':'なし（D34 が 0V 近く）')+(info.mst!=null?'・'+MSTN[info.mst]:'');$('iMv').textContent=(info.mv!=null?info.mv+' mV':'-');
  $('iO').textContent=(info.ofs!=null?(info.ofs>0?'+':'')+info.ofs+' kPa':'-');$('iN').textContent=(info.n!=null?info.n:'-');
  $('iT').textContent=Math.round(HT/60)+' 分';
+ $('iC').textContent='返事なし '+CNT.miss+'・Wi-Fi 切れ '+CNT.wifi+'・箱の再起動 '+CNT.boot;
  for(var i=0;i<3;i++)$('m'+i).className=(info.mst===i)?'on':'';
  spdFill();autoFill();}
 var SSTX={off:'切',perm:'Bluetooth の許可がいる（「入」をもう一度押して許可）',btoff:'スマホの Bluetooth が切れている',search:'MolletXi-Meter を探しています',
@@ -649,7 +657,7 @@ window.__mmBack=function(){
  if(recOpen){$('recClose').onclick();return true;}
  if(edit){setEdit(false);return true;}
  return false;};
-$('st').onclick=function(){if(!MM||demo)return;var s=MM.state();if(Date.now()-lastOk>=1500&&s!=='ask')MM.connect();};
+$('st').onclick=function(){if(!MM||demo)return;var s=MM.state();if(Date.now()-lastOk>=FRESH&&s!=='ask')MM.connect();};
 $('bConn').onclick=function(){if(MM){MM.connect();$('msg').textContent='つなぎ直しています';}else location.reload();};
 var fwBusy=false;
 $('bFw').onclick=function(){if(!MM){location.href='/update';return;}if(fwBusy)return;$('msg').textContent='MolletXi_MapMon.bin を選んでください';MM.pickFirmware();};

@@ -103,6 +103,11 @@ class SpeedLink {
 
     static void nap(long ms) throws InterruptedException { Thread.sleep(ms); }
 
+    // Bluetooth で探す・つなぐのを休みなく続けると、スマホの Wi-Fi（同じ 2.4GHz）が詰まって
+    // マップ見る君が切れたように見える。失敗が続いたら間をあける（最大 60 秒）
+    int fails = 0;
+    long backoff() { fails = Math.min(fails + 1, 6); return Math.min(60000L, 3000L << (fails - 1)); }
+
     void loop() {
         try {
             while (on && !Thread.currentThread().isInterrupted()) {
@@ -110,10 +115,11 @@ class SpeedLink {
                 if (!hasConnectPerm()) { st = "perm"; nap(2000); continue; }
                 if (ad == null || !ad.isEnabled()) { st = "btoff"; nap(2000); continue; }
                 BluetoothDevice d = find(ad);
-                if (d == null) { st = "nf"; nap(5000); continue; }
+                if (d == null) { st = "nf"; nap(Math.max(20000, backoff())); continue; }
                 st = "conn";
                 BluetoothSocket s = connect(ad, d);
-                if (s == null) { st = "lost"; nap(3000); continue; }
+                if (s == null) { st = "lost"; nap(backoff()); continue; }
+                fails = 0;
                 sock = s;
                 sp.edit().putString("spdMac", d.getAddress()).apply();
                 st = "ok";
