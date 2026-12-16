@@ -25,6 +25,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
   車速をメーター変換器（MolletXi-Meter・ファーム 2.5.6 から）に Bluetooth（SPP）でつないでもらう。
   つないだら「kmhon」を送ると、向こうが 0.1 秒ごとに「@K 45.3」を流してくる。3 秒ごとに kmhon を送り直す。
   切れたら 3 秒あけてつなぎ直す。見つけた相手の住所（MAC）は覚えておく。
+  1.6.2：勝手につながるように
+   ・相手を一度知ったら（ペアリング済み・前につながった）、探さずに 4 秒ごとにつなぎにいく（ずっと）
+   ・前にうまくいったつなぎ方から試す（1 回が短くなる）
+   ・アプリを前に出した時・スマホの Bluetooth を入れた時は、待たずにすぐつなぎにいく
+   ・つながったのに車速が 6 秒来ない時は、つなぎ直す
+   ・近くを探す（Wi-Fi が詰まる）のは、相手を知らない時だけ・1 分に 1 回まで
 */
 class SpeedLink {
     static final String NAME = "MolletXi-Meter";
@@ -41,11 +47,38 @@ class SpeedLink {
     final ConcurrentLinkedQueue<String> q = new ConcurrentLinkedQueue<String>();
     Thread th;
     volatile BluetoothSocket sock;
+    final Object napLock = new Object();
+    volatile boolean kicked = false;
+    long lastDisc = 0;
+    BroadcastReceiver btRx;
 
     SpeedLink(Context c) {
         ctx = c.getApplicationContext();
         sp = AutoService.prefs(ctx);
         on = sp.getBoolean("spd", false);
+        // スマホの Bluetooth を入れたら、すぐつなぎにいく
+        btRx = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent in) {
+                if (in.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) kick();
+            }
+        };
+        try {
+            IntentFilter f = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(btRx, f, Context.RECEIVER_EXPORTED);
+            else ctx.registerReceiver(btRx, f);
+        } catch (Exception e) { btRx = null; }
+    }
+
+    // 待っているのをやめて、すぐつなぎにいく（アプリを前に出した時など）
+    void kick() {
+        fails = 0;
+        synchronized (napLock) { kicked = true; napLock.notifyAll(); }
+        if (on) start();
+    }
+
+    void release() {
+        stop();
+        if (btRx != null) { try { ctx.unregisterReceiver(btRx); } catch (Exception ignored) { } btRx = null; }
     }
 
     static String[] needPerms() {
@@ -101,35 +134,53 @@ class SpeedLink {
         if (s != null) try { s.close(); } catch (Exception ignored) { }
     }
 
-    static void nap(long ms) throws InterruptedException { Thread.sleep(ms); }
+    void nap(long ms) throws InterruptedException {
+        long end = System.currentTimeMillis() + ms;
+        synchronized (napLock) {
+            while (!kicked && on) {
+                long w = end - System.currentTimeMillis();
+                if (w <= 0) break;
+                napLock.wait(w);
+            }
+            kicked = false;
+        }
+    }
 
     // Bluetooth で探す・つなぐのを休みなく続けると、スマホの Wi-Fi（同じ 2.4GHz）が詰まって
     // マップ見る君が切れたように見える。失敗が続いたら間をあける（最大 60 秒）
     int fails = 0;
-    long backoff() { fails = Math.min(fails + 1, 6); return Math.min(60000L, 3000L << (fails - 1)); }
 
     void loop() {
         try {
             while (on && !Thread.currentThread().isInterrupted()) {
-                BluetoothAdapter ad = adapter();
-                if (!hasConnectPerm()) { st = "perm"; nap(2000); continue; }
-                if (ad == null || !ad.isEnabled()) { st = "btoff"; nap(2000); continue; }
-                BluetoothDevice d = find(ad);
-                if (d == null) { st = "nf"; nap(Math.max(20000, backoff())); continue; }
-                st = "conn";
-                BluetoothSocket s = connect(ad, d);
-                if (s == null) { st = "lost"; nap(backoff()); continue; }
-                fails = 0;
-                sock = s;
-                sp.edit().putString("spdMac", d.getAddress()).apply();
-                st = "ok";
-                run(s);
-                closeSock();
-                if (on) { st = "lost"; nap(3000); }
+                try {
+                    BluetoothAdapter ad = adapter();
+                    if (!hasConnectPerm()) { st = "perm"; nap(2000); continue; }
+                    if (ad == null || !ad.isEnabled()) { st = "btoff"; nap(2000); continue; }
+                    BluetoothDevice d = find(ad);
+                    if (d == null) { st = "nf"; nap(20000); continue; }
+                    st = "conn";
+                    BluetoothSocket s = connect(ad, d);
+                    if (s == null) {
+                        // 相手の電源がまだ／遠い：4 秒ごとにずっと（10 回続いたら 8 秒ごと）
+                        fails++;
+                        st = "lost";
+                        nap(fails > 10 ? 8000 : 4000);
+                        continue;
+                    }
+                    fails = 0;
+                    sock = s;
+                    sp.edit().putString("spdMac", d.getAddress()).apply();
+                    st = "ok";
+                    run(s);
+                    closeSock();
+                    if (on) { st = "lost"; nap(2000); }
+                } catch (SecurityException e) {
+                    st = "perm";
+                    nap(3000);
+                }
             }
         } catch (InterruptedException ignored) {
-        } catch (SecurityException e) {
-            st = "perm";
         }
         closeSock();
     }
@@ -145,6 +196,8 @@ class SpeedLink {
             try { return ad.getRemoteDevice(mac); } catch (Exception ignored) { }
         }
         if (!hasScanPerm()) return null;
+        if (lastDisc != 0 && System.currentTimeMillis() - lastDisc < 60000) return null;   // 探すのは 1 分に 1 回まで
+        lastDisc = System.currentTimeMillis();
         st = "search";
         return discover(ad);
     }
@@ -187,7 +240,9 @@ class SpeedLink {
     // ペアリングなし → ペアリングあり → 番号 1 で直接、の順に試す
     BluetoothSocket connect(BluetoothAdapter ad, BluetoothDevice d) {
         try { if (ad.isDiscovering()) ad.cancelDiscovery(); } catch (Exception ignored) { }
-        for (int k = 0; k < 3; k++) {
+        int good = sp.getInt("spdKind", -1);
+        for (int t = 0; t < 3; t++) {
+            int k = good >= 0 && good < 3 ? (t == 0 ? good : (t <= good ? t - 1 : t)) : t;
             BluetoothSocket s = null;
             try {
                 if (k == 0) s = d.createInsecureRfcommSocketToServiceRecord(SPP);
@@ -197,6 +252,7 @@ class SpeedLink {
                     s = (BluetoothSocket) m.invoke(d, 1);
                 }
                 s.connect();
+                if (k != good) sp.edit().putInt("spdKind", k).apply();
                 return s;
             } catch (Exception e) {
                 if (s != null) try { s.close(); } catch (Exception ignored) { }
@@ -226,6 +282,7 @@ class SpeedLink {
             os.write(hello);
             os.flush();
             long lastSend = System.currentTimeMillis();
+            long t0 = lastSend;
             lines = 0;
             at = 0;
             StringBuilder line = new StringBuilder();
@@ -241,6 +298,8 @@ class SpeedLink {
                 if (n <= 0) {
                     // 来ていた車速が 8 秒止まったら、切れたことにしてつなぎ直す（向こうの電源が落ちた時など）
                     if (lines > 0 && now - at > 8000) return;
+                    // つながったのに 6 秒たっても 1 行も来ない（古いつながりが残っていた等）：つなぎ直す
+                    if (lines == 0 && now - t0 > 6000) return;
                     Thread.sleep(20);
                     continue;
                 }

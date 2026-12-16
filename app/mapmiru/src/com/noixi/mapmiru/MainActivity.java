@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
         super.onStart();
         if (web != null) { web.onResume(); web.resumeTimers(); }
         lockWifi(true);
+        if (spd != null) spd.kick();
     }
 
     void lockWifi(boolean on) {
@@ -210,7 +211,7 @@ public class MainActivity extends Activity {
         unreg(cbWifi); cbWifi = null;
         lockWifi(false);
         h.removeCallbacks(sleepR);
-        if (spd != null) spd.stop();
+        if (spd != null) spd.release();
         if (powerRx != null) { try { unregisterReceiver(powerRx); } catch (Exception ignored) { } powerRx = null; }
         pool.shutdownNow();
         upPool.shutdownNow();
