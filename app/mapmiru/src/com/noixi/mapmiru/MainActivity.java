@@ -467,6 +467,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int lost() { return nLost; }
 
+        // 配置・設定を覚える（WebView の保存より確実。アプリを上書きで更新しても残る）
+        @JavascriptInterface
+        public String kvGet(String k) {
+            try { return getSharedPreferences("mmkv", MODE_PRIVATE).getString(k, null); }
+            catch (Exception e) { return null; }
+        }
+
+        @JavascriptInterface
+        public void kvSet(String k, String v) {
+            try { getSharedPreferences("mmkv", MODE_PRIVATE).edit().putString(k, v).apply(); }
+            catch (Exception ignored) { }
+        }
+
         @JavascriptInterface
         public void connect() {
             h.post(new Runnable() {

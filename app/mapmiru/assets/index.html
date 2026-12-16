@@ -141,8 +141,11 @@ var MODEN=['進角','滞在','車速'];
 var cur={r:0,k:100,s:0,ok:false}, disp={x:-1,y:-1}, trail=[], lastOk=0, dirty=true, info={};
 var demo=false, dm=null, realM=null;
 var $=function(i){return document.getElementById(i)};
-function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
-function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+// 覚える：アプリの中（スマホの保存場所）に書く。ブラウザで開いた時だけ localStorage
+function lsGet(k,d){var v=null;try{if(window.MM&&MM.kvGet)v=MM.kvGet(k);}catch(e){}
+ if(v==null||v===''){try{v=localStorage.getItem(k);}catch(e){}}
+ try{return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){var s=JSON.stringify(v);try{if(window.MM&&MM.kvSet)MM.kvSet(k,s);}catch(e){}try{localStorage.setItem(k,s);}catch(e){}}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function cp(a){return JSON.parse(JSON.stringify(a));}
 
@@ -214,7 +217,7 @@ grid.addEventListener('pointermove',function(e){if(!drag)return;var it=drag.it,t
  else{it.x=clamp(drag.ox+dx,0,GC-it.w);it.y=clamp(drag.oy+dy,0,GR-it.h);}
  placePanels();});
 function endDrag(){if(drag){drag=null;saveLay();}}
-grid.addEventListener('pointerup',endDrag);grid.addEventListener('pointercancel',endDrag);
+grid.addEventListener('pointerup',function(e){endDrag(e);if(edit)saveLay();});grid.addEventListener('pointercancel',endDrag);
 function freeSpot(w,h){var list=items();for(var y=0;y<=GR-h;y++)for(var x=0;x<=GC-w;x++){var ok=true;
   for(var i=0;i<list.length&&ok;i++){var o=list[i];if(x<o.x+o.w&&x+w>o.x&&y<o.y+o.h&&y+h>o.y)ok=false;}if(ok)return[x,y];}return null;}
 $('bLay').onclick=function(){setEdit(true);};
@@ -531,7 +534,7 @@ function tick(){var now=Date.now(),dt=vLast?(now-vLast)/1000:0;vLast=now;
  show();status();}
 setInterval(tick,100);
 setInterval(function(){if(vDirty){vDirty=false;vSave();}if(distDirty){distDirty=false;lsSet('mmDist',DIST);}},10000);
-document.addEventListener('visibilitychange',function(){if(document.hidden){if(vDirty){vDirty=false;vSave();}lsSet('mmDist',DIST);}});
+document.addEventListener('visibilitychange',function(){if(document.hidden){if(edit)saveLay();if(vDirty){vDirty=false;vSave();}lsSet('mmDist',DIST);}});
 
 // ================= デモ =================
 // 止まる → アイドル → 全開で 1・2・3 速 → アクセルを戻す → 巡航 → 減速、をくり返す。車の動きは力から計算する
